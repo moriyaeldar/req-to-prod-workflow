@@ -4,7 +4,7 @@ Course final project: a workflow that takes a short business requirement through
 (analysis, design, build, review, simulated release), with a human approving, editing or rejecting
 after every agent. Each agent returns one of three statuses: `recommend`, `needs_info` or `escalate`.
 
-Status: **step 2 of 4 (RAG)**. The MCP lookup, Temporal and the tracker come next.
+Status: **step 3 of 4**. Baseline, RAG, MCP lookup, tracker and the Temporal agent chain are built.
 
 ## Setup
 
@@ -23,6 +23,19 @@ cp .env.example .env   # then put your Gemini API key in GEMINI_API_KEY
 npm run baseline          # all development cases, no documents
 npm run rag               # all development cases, with retrieved documents
 npm run rag R4 R5         # selected cases
+npm run approval-checks   # the four tracker checks (0, 1, 0, 1), each in an empty store
+```
+
+Running the agent chain needs a local Temporal server
+([Temporal CLI](https://docs.temporal.io/cli)):
+
+```bash
+temporal server start-dev            # terminal 1
+npm run worker                       # terminal 2
+npm run cli -- start "For SVC-API: GET /v1/transactions returns thousands of items. Add pagination."
+npm run cli -- approve <workflow-id> # or: edit <id> "<new summary>", reject <id> "<reason>", answer <id> "<text>"
+npm run cli -- status <workflow-id>
+npm run cli -- tracker
 npm run typecheck
 ```
 
@@ -52,6 +65,45 @@ Each run prints the validated result per case and writes a CSV to `eval/runs/`.
 - `src/guardrails.ts` checks the answer in code, for both variants: a citation that was not
   retrieved, or that is archived, is removed; a `recommend` with no valid citation becomes
   `escalate` (evidence gap); a `recommend` that touches a risky area becomes `escalate`.
+
+## Service lookup (MCP)
+
+- `src/mcp/server.ts` is a read-only MCP server (stdio) over `mock/services.json` with one tool,
+  `lookup_service`. `MCP_SIMULATE_DELAY_MS` slows every call down to test timeouts.
+- `src/mcp/client.ts` calls it with a timeout (`MCP_TIMEOUT_MS`, default 3000) and never throws: the
+  outcome is `found`, `not_found`, `timeout` or `error`.
+- The workflow is fixed: if the requirement names a service ID, the analysis agent looks it up. The
+  lookup runs the same way in the baseline and RAG runs, so only retrieval differs between them.
+- Guardrails: `not_found` turns the result into `needs_info` asking to confirm the service ID;
+  `timeout` or `error` turns a `recommend` into `escalate`.
+
+## Approval and tracker
+
+- `src/tracker.ts` is the tracker: `data/tracker/tickets.json` (or `TRACKER_DIR`). `saveTicket` is
+  idempotent by `draft_id` and writes atomically.
+- Nothing is saved until an operator approves through the CLI. Requirement text and model output cannot
+  approve anything: approvals arrive only as a Temporal signal sent by `npm run cli`.
+
+## Agent chain (Temporal)
+
+`src/temporal/workflows.ts` runs five agents in order: analysis, design, build, review, release.
+
+- After every agent the workflow waits for the operator's `decide` signal: approve, edit (replace the
+  summary) or reject. A decision only counts for the step that is waiting, so a repeated or stale
+  signal is ignored.
+- `needs_info` pauses the workflow until the requester answers (`answer` signal), then reruns the same
+  agent with the answer. After 3 questions for one agent it escalates.
+- `escalate` shows a follow-up draft. Approving it saves a follow-up ticket and stops the chain.
+- After the release agent is approved, a release record is saved: this is the simulated production
+  step. Nothing is deployed.
+- The only write is the `saveTicket` activity, keyed by a stable draft ID, with retries.
+  `SIMULATE_FAIL_AFTER_WRITE=1` makes the first attempt fail right after writing, to show that the
+  retry creates no duplicate.
+
+## Evaluation results
+
+- `eval/results/baseline.csv` and `eval/results/rag.csv`: the latest full runs.
+- `eval/failure-analysis.md`: one failure (R4), its diagnosis, the change and the rerun.
 
 ## Data
 
