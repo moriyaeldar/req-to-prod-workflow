@@ -4,7 +4,8 @@
   "description": "Business requirement to production: agent chain with human approval",
   "main": "index.js",
   "scripts": {
-    "baseline": "tsx src/baseline.ts",
+    "baseline": "tsx src/eval.ts baseline",
+    "rag": "tsx src/eval.ts rag",
     "typecheck": "tsc --noEmit"
   },
   "keywords": [],

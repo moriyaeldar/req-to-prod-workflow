@@ -4,7 +4,7 @@ Course final project: a workflow that takes a short business requirement through
 (analysis, design, build, review, simulated release), with a human approving, editing or rejecting
 after every agent. Each agent returns one of three statuses: `recommend`, `needs_info` or `escalate`.
 
-Status: **step 1 of 4 (baseline)**. RAG, the MCP lookup, Temporal and the tracker come next.
+Status: **step 2 of 4 (RAG)**. The MCP lookup, Temporal and the tracker come next.
 
 ## Setup
 
@@ -20,8 +20,9 @@ cp .env.example .env   # then put your Gemini API key in GEMINI_API_KEY
 ## Run
 
 ```bash
-npm run baseline          # all development cases, no documents (baseline)
-npm run baseline R1 R3    # selected cases
+npm run baseline          # all development cases, no documents
+npm run rag               # all development cases, with retrieved documents
+npm run rag R4 R5         # selected cases
 npm run typecheck
 ```
 
@@ -38,6 +39,19 @@ Each run prints the validated result per case and writes a CSV to `eval/runs/`.
 - `src/agents/analysis.ts` is agent 1 (requirement analysis).
 - `src/baseline.ts` is the evaluation runner. The expected answers stay in the runner; the agent
   sees only the requirement text.
+
+## How RAG works
+
+- `src/rag/sections.ts` splits every document into its `## ID Title` sections and keeps the
+  document's type and status (current or archived) with each section.
+- `src/rag/retriever.ts` embeds each section with `gemini-embedding-2` (cached in `data/index.json`,
+  re-embedded only when a section changes), embeds the requirement, and returns the top 5 sections
+  by cosine similarity.
+- The retrieved sections go into the prompt with their ID and status. The prompt says archived
+  sections are superseded and must not be cited.
+- `src/guardrails.ts` checks the answer in code, for both variants: a citation that was not
+  retrieved, or that is archived, is removed; a `recommend` with no valid citation becomes
+  `escalate` (evidence gap); a `recommend` that touches a risky area becomes `escalate`.
 
 ## Data
 

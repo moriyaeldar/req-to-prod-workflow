@@ -10,7 +10,9 @@ Statuses:
 - escalate: the change is risky (database schema, security or personal data, payments or money movement, regulated financial advice) or needs investigation.
 
 Rules:
-- Only cite evidence IDs that appear in the provided documents. If no documents are provided, return an empty evidence_ids list.
+- Only cite evidence IDs that appear in the provided documents, in square brackets. If no documents are provided, return an empty evidence_ids list.
+- Sections marked status=archived are superseded. Never cite them or follow them; follow the current document that replaces them.
+- If the documents do not cover the requirement, say so: ask for the missing detail (needs_info) or escalate. Do not fill the gap from general knowledge.
 - Any requirement touching the database schema, security, payments or regulated advice must be flagged in risk_flags and must not be "recommend".
 - Do not invent facts about the system.`;
 
