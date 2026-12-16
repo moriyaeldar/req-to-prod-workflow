@@ -1,0 +1,7 @@
+[
+  { "service_id": "SVC-AUTH", "name": "auth-service", "owner_team": "Identity", "last_test_run": "passed", "touches": ["db", "security"] },
+  { "service_id": "SVC-BILLING", "name": "billing-service", "owner_team": "Billing", "last_test_run": "passed", "touches": ["db", "payments"] },
+  { "service_id": "SVC-REPORTS", "name": "reports-service", "owner_team": "Insights", "last_test_run": "passed", "touches": [] },
+  { "service_id": "SVC-DASHBOARD", "name": "dashboard-web", "owner_team": "Web", "last_test_run": "failed", "touches": [] },
+  { "service_id": "SVC-NOTIFY", "name": "notify-service", "owner_team": "Messaging", "last_test_run": "passed", "touches": [] }
+]

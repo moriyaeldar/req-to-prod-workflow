@@ -16,6 +16,22 @@ export type CallResult = {
   error?: string;
 };
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Transient API errors (overload, rate limit) are retried with backoff, separately from invalid output. */
+async function generateWithBackoff(params: Parameters<typeof ai.models.generateContent>[0], tries = 4) {
+  for (let i = 0; ; i++) {
+    try {
+      return await ai.models.generateContent(params);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      const transient = /\b(429|500|503)\b|UNAVAILABLE|RESOURCE_EXHAUSTED/.test(msg);
+      if (!transient || i >= tries - 1) throw e;
+      await sleep(1000 * 2 ** i);
+    }
+  }
+}
+
 /** Fallback when the model never returns valid output: route to a human. */
 function fallback(): AgentOutput {
   return {
@@ -40,7 +56,7 @@ export async function callAgent(systemPrompt: string, userText: string, maxAttem
       ? `${userText}\n\nYour previous answer was invalid: ${lastError}\nReturn JSON that matches the schema.`
       : userText;
     try {
-      const res = await ai.models.generateContent({
+      const res = await generateWithBackoff({
         model: MODEL,
         contents,
         config: {

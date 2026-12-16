@@ -32,7 +32,8 @@ Each run prints the validated result per case and writes a CSV to `eval/runs/`.
 - `src/schema.ts` defines the output schema with Zod. The same schema is sent to Gemini as the
   response JSON schema.
 - `src/llm.ts` calls the model, parses the JSON and validates it in code. Invalid output gets one
-  retry with the validation error fed back. If it is still invalid, the result falls back to
+  retry with the validation error fed back. Transient API errors (429, 503) are retried
+  with backoff separately. If it is still invalid, the result falls back to
   `escalate` so a human takes over.
 - `src/agents/analysis.ts` is agent 1 (requirement analysis).
 - `src/baseline.ts` is the evaluation runner. The expected answers stay in the runner; the agent
@@ -40,7 +41,9 @@ Each run prints the validated result per case and writes a CSV to `eval/runs/`.
 
 ## Data
 
-- `eval/development-cases.json`: development requirements with expected status and evidence IDs
-  (3 draft cases for now; 8 planned).
-- `knowledge-base/`: architecture docs, code rules, ADRs and deploy procedures (to be written).
-- `mock/`: services and projects data for the read-only MCP lookup (to be written).
+- `eval/development-cases.json`: 8 development requirements (R1 to R8) with expected status,
+  evidence IDs and service lookup outcome.
+- `knowledge-base/`: 12 documents (intake, architecture, data ownership, ADRs, code rules, API
+  design, risky changes, deploy, release windows, performance, follow-up policy). Each section has
+  an ID such as `RISK-01#database`. `ADR-001` is archived and superseded by `ADR-003`.
+- `mock/services.json`: the service catalog behind the read-only MCP lookup.

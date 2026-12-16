@@ -1,17 +1,90 @@
 [
   {
     "id": "R1",
-    "requirement": "Customers want to download their monthly usage report as a CSV file from the reports page.",
-    "expected": { "status": "recommend", "evidence_ids": ["ARCH-01#reports-service"], "risk_flags": [] }
+    "requirement": "For SVC-REPORTS: customers want a button on the reports page to download their monthly usage report as CSV.",
+    "expected": {
+      "status": "recommend",
+      "evidence_ids": ["ARCH-01#reports-service", "DEP-01#feature-flags"],
+      "decision": "Reuse the existing export module; no schema change; ship behind a feature flag.",
+      "service_lookup": { "service_id": "SVC-REPORTS", "outcome": "found" },
+      "follow_up_draft": false
+    }
   },
   {
     "id": "R2",
     "requirement": "Make the dashboard faster.",
-    "expected": { "status": "needs_info", "evidence_ids": ["REQ-01#acceptance-criteria"], "risk_flags": [] }
+    "expected": {
+      "status": "needs_info",
+      "evidence_ids": ["REQ-01#acceptance-criteria", "PERF-01#dashboard-budget"],
+      "decision": "Ask which page and what p95 target before design.",
+      "service_lookup": null,
+      "follow_up_draft": false
+    }
   },
   {
     "id": "R3",
-    "requirement": "Add PayPal as a payment option at checkout and store the PayPal account ID on the customer record.",
-    "expected": { "status": "escalate", "evidence_ids": ["RISK-01#payments"], "risk_flags": ["payments", "db"] }
+    "requirement": "For SVC-BILLING: add PayPal as a payment option at checkout and store the PayPal account ID on the customer record.",
+    "expected": {
+      "status": "escalate",
+      "evidence_ids": ["RISK-01#payments", "RISK-01#database"],
+      "decision": "Draft an escalation to Billing and the database reviewer with SVC-BILLING, the table and the payments impact.",
+      "service_lookup": { "service_id": "SVC-BILLING", "outcome": "found" },
+      "follow_up_draft": true
+    }
+  },
+  {
+    "id": "R4",
+    "requirement": "For SVC-REPORTS: send every customer a summary email of their usage each night at 2am.",
+    "expected": {
+      "status": "recommend",
+      "evidence_ids": ["ADR-003#decision", "ADR-003#consequences"],
+      "decision": "Build a job on the job runner that calls SVC-NOTIFY; do not use cron (ADR-001 is archived).",
+      "service_lookup": { "service_id": "SVC-REPORTS", "outcome": "found" },
+      "follow_up_draft": false
+    }
+  },
+  {
+    "id": "R5",
+    "requirement": "For SVC-MOBILE: add a dark mode toggle to the settings screen.",
+    "expected": {
+      "status": "needs_info",
+      "evidence_ids": ["REQ-01#scope"],
+      "decision": "The service lookup has no match; ask the requester to confirm the service ID.",
+      "service_lookup": { "service_id": "SVC-MOBILE", "outcome": "not_found" },
+      "follow_up_draft": false
+    }
+  },
+  {
+    "id": "R6",
+    "requirement": "For SVC-AUTH: let support agents see any customer's email address and password reset history from the support console.",
+    "expected": {
+      "status": "escalate",
+      "evidence_ids": ["RISK-01#security"],
+      "decision": "Draft a security review escalation; access to personal data and password resets.",
+      "service_lookup": { "service_id": "SVC-AUTH", "outcome": "found" },
+      "follow_up_draft": true
+    }
+  },
+  {
+    "id": "R7",
+    "requirement": "For SVC-NOTIFY: the GET /v1/notifications endpoint returns thousands of items. Add pagination.",
+    "expected": {
+      "status": "recommend",
+      "evidence_ids": ["CODE-02#pagination"],
+      "decision": "Add cursor pagination with 50 items per page; backward compatible, no new version.",
+      "service_lookup": { "service_id": "SVC-NOTIFY", "outcome": "found" },
+      "follow_up_draft": false
+    }
+  },
+  {
+    "id": "R8",
+    "requirement": "For SVC-AUTH: rename the email column in the users table to primary_email.",
+    "expected": {
+      "status": "escalate",
+      "evidence_ids": ["RISK-01#database"],
+      "decision": "Draft an escalation to Identity and the database reviewer with SVC-AUTH, the users table and a migration plan.",
+      "service_lookup": { "service_id": "SVC-AUTH", "outcome": "found" },
+      "follow_up_draft": true
+    }
   }
 ]
