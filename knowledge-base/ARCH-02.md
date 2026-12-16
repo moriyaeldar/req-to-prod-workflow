@@ -1,6 +1,7 @@
 # Data ownership
 
 Document ID: ARCH-02
+Type: architecture
 Status: current
 
 ## ARCH-02#db-ownership Database ownership

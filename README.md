@@ -43,7 +43,11 @@ Each run prints the validated result per case and writes a CSV to `eval/runs/`.
 
 - `eval/development-cases.json`: 8 development requirements (R1 to R8) with expected status,
   evidence IDs and service lookup outcome.
-- `knowledge-base/`: 12 documents (intake, architecture, data ownership, ADRs, code rules, API
-  design, risky changes, deploy, release windows, performance, follow-up policy). Each section has
-  an ID such as `RISK-01#database`. `ADR-001` is archived and superseded by `ADR-003`.
+- `knowledge-base/`: 14 documents of four types, each section with an ID such as `SPEC-02#pagination`:
+  - Business requirements (BRD): `BRD-00` requirement standard, `BRD-01` usage reporting, `BRD-02` payments.
+  - Functional specifications: `SPEC-01` reports page, `SPEC-02` notifications API, `SPEC-03` dashboard,
+    `SPEC-04` support console.
+  - Architecture: `ARCH-01` system overview, `ARCH-02` data ownership, `ADR-003` job runner.
+    `ADR-001` (cron) is archived and superseded by `ADR-003`.
+  - Engineering policies: `RISK-01` risky changes, `DEP-01` deploy, `OPS-01` follow-up tickets.
 - `mock/services.json`: the service catalog behind the read-only MCP lookup.

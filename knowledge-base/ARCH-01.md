@@ -1,6 +1,7 @@
 # System overview
 
 Document ID: ARCH-01
+Type: architecture
 Status: current
 
 ## ARCH-01#services Services

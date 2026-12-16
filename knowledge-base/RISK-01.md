@@ -1,6 +1,7 @@
 # Risky change policy
 
 Document ID: RISK-01
+Type: engineering policy
 Status: current
 
 ## RISK-01#database Database changes

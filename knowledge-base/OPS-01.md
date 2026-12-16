@@ -1,6 +1,7 @@
 # Follow-up ticket policy
 
 Document ID: OPS-01
+Type: engineering policy
 Status: current
 
 ## OPS-01#draft-fields Draft fields
