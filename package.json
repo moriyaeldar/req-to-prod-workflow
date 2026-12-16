@@ -1,0 +1,24 @@
+{
+  "name": "req-to-prod",
+  "version": "1.0.0",
+  "description": "Business requirement to production: agent chain with human approval",
+  "main": "index.js",
+  "scripts": {
+    "baseline": "tsx src/baseline.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@google/genai": "^3.10.0",
+    "dotenv": "^18.0.10",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2"
+  },
+  "type": "module"
+}

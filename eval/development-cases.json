@@ -1,0 +1,17 @@
+[
+  {
+    "id": "R1",
+    "requirement": "Customers want to download their monthly usage report as a CSV file from the reports page.",
+    "expected": { "status": "recommend", "evidence_ids": ["ARCH-01#reports-service"], "risk_flags": [] }
+  },
+  {
+    "id": "R2",
+    "requirement": "Make the dashboard faster.",
+    "expected": { "status": "needs_info", "evidence_ids": ["REQ-01#acceptance-criteria"], "risk_flags": [] }
+  },
+  {
+    "id": "R3",
+    "requirement": "Add PayPal as a payment option at checkout and store the PayPal account ID on the customer record.",
+    "expected": { "status": "escalate", "evidence_ids": ["RISK-01#payments"], "risk_flags": ["payments", "db"] }
+  }
+]
