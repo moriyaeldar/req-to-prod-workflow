@@ -1,13 +1,17 @@
-# Business requirements: payments
+# Business requirements: Open Finance connectivity
 
 Document ID: BRD-02
 Type: business requirements
 Status: current
 
-## BRD-02#payment-methods Payment methods
+## BRD-02#connect-accounts Connecting accounts
 
-Checkout supports credit cards only. Any new payment method is a business decision of the billing team and a risky change under RISK-01#payments.
+Users connect bank and credit card accounts through Open Finance consent. Orbit never asks for or stores bank usernames or passwords.
 
-## BRD-02#stored-details Stored payment details
+## BRD-02#data-freshness Data freshness
 
-Only the payment provider's token is stored. No raw account identifiers of a payment provider are stored on the customer record without billing and security approval.
+Connected accounts are refreshed at least once a day so the agent's insights reflect the previous day's transactions.
+
+## BRD-02#consent-expiry Consent expiry
+
+Each consent has an expiry date. The user is reminded before it expires and can renew it from the app. After expiry, Orbit stops fetching data for that account.

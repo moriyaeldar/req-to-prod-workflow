@@ -1,17 +1,14 @@
-# Functional spec: notifications API
+# Functional spec (frontend): account connection flow
 
 Document ID: SPEC-02
 Type: functional specification
+System: frontend (SVC-WEB)
 Status: current
 
-## SPEC-02#endpoints Endpoints
+## SPEC-02#flow Flow
 
-SVC-NOTIFY exposes GET /v1/notifications (list a user's notifications) and POST /v1/notifications/read (mark as read).
+The user picks a bank or card issuer, reviews which data Orbit will read and for how long, and is redirected to the institution to approve the Open Finance consent. On return, SVC-WEB shows the connected account and its consent expiry date.
 
-## SPEC-02#pagination Pagination
+## SPEC-02#errors Error states
 
-List endpoints return at most 50 items per page and use cursor pagination with a `cursor` query parameter and a `next_cursor` field in the response. Adding pagination to an existing list endpoint is backward compatible when the default page returns the first 50 items.
-
-## SPEC-02#versioning Versioning
-
-A breaking change (a removed or renamed field, a changed type) needs a new API version, for example /v2. The old version stays available for 90 days.
+If the institution rejects or the user cancels, the screen explains that nothing was connected and offers to try again. No partial account is saved.

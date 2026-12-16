@@ -1,13 +1,13 @@
-# System overview
+# Architecture: system overview
 
 Document ID: ARCH-01
 Type: architecture
 Status: current
 
-## ARCH-01#services Services
+## ARCH-01#systems Systems and services
 
-The platform has five services: SVC-AUTH (sign-in, users, permissions), SVC-BILLING (invoices and payments), SVC-REPORTS (usage reports and exports), SVC-DASHBOARD (the customer dashboard UI) and SVC-NOTIFY (email and in-app notifications). Each service has one owning team, listed in the service catalog.
+Frontend: SVC-WEB (React web app). Backend: SVC-API (the API the frontend calls), SVC-AGENT (agent engine and insights), SVC-OPENFIN (Open Finance connector: consents and data fetch), SVC-LEDGER (transaction store and categorization), SVC-NOTIFY (email and in-app notifications). SVC-PAYMENTS is reserved for future payment initiation and is not live.
 
-## ARCH-01#reports-service Reports service
+## ARCH-01#integration Integration boundary
 
-SVC-REPORTS generates monthly usage reports from the analytics store, which it reads but does not write. It already has an export module that supports CSV and PDF output. A new download format or a new download button on the reports page reuses this module and needs no schema change.
+Only SVC-OPENFIN talks to banks and card issuers, through their Open Finance APIs. Other services read account and transaction data from SVC-LEDGER.

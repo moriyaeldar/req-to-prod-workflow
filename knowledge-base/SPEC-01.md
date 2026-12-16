@@ -1,13 +1,14 @@
-# Functional spec: reports page
+# Functional spec (frontend): insights dashboard
 
 Document ID: SPEC-01
 Type: functional specification
+System: frontend (SVC-WEB)
 Status: current
 
-## SPEC-01#page-layout Page layout
+## SPEC-01#layout Layout
 
-The reports page shows the current month's usage table and a month picker. Owners and admins see a "Download" menu at the top right.
+The insights dashboard shows a monthly cashflow chart (income against spending), the top 5 spending categories, and the agent's three latest insights as cards.
 
-## SPEC-01#export-formats Export formats
+## SPEC-01#export Export
 
-Downloads reuse the export module of SVC-REPORTS, which already produces CSV and PDF. Adding a format option or a download button needs no schema change. The file name is usage-<workspace>-<yyyy-mm>.<ext>.
+The backend already serves GET /v1/cashflow/export?month=yyyy-mm&format=csv. A download button on the dashboard calls this endpoint; it needs no backend or schema change. The file name is cashflow-<yyyy-mm>.csv.

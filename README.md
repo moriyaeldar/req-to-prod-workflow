@@ -43,11 +43,14 @@ Each run prints the validated result per case and writes a CSV to `eval/runs/`.
 
 - `eval/development-cases.json`: 8 development requirements (R1 to R8) with expected status,
   evidence IDs and service lookup outcome.
-- `knowledge-base/`: 14 documents of four types, each section with an ID such as `SPEC-02#pagination`:
-  - Business requirements (BRD): `BRD-00` requirement standard, `BRD-01` usage reporting, `BRD-02` payments.
-  - Functional specifications: `SPEC-01` reports page, `SPEC-02` notifications API, `SPEC-03` dashboard,
-    `SPEC-04` support console.
-  - Architecture: `ARCH-01` system overview, `ARCH-02` data ownership, `ADR-003` job runner.
-    `ADR-001` (cron) is archived and superseded by `ADR-003`.
+- `knowledge-base/`: 15 documents for **Orbit**, a fictional startup's smart financial agent with a
+  backend and a frontend, connected to banks through Open Finance. Each section has an ID such as
+  `SPEC-03#pagination`:
+  - Business requirements: `BRD-00` requirement standard, `BRD-01` product vision, `BRD-02` Open Finance
+    connectivity, `BRD-03` payments and money movement.
+  - Functional specifications: `SPEC-01` insights dashboard and `SPEC-02` account connection (frontend),
+    `SPEC-03` public API and `SPEC-04` agent behavior (backend).
+  - Architecture: `ARCH-01` system overview, `ARCH-02` data ownership and personal data, `ADR-003`
+    Open Finance sync. `ADR-001` (screen scraping) is archived and superseded by `ADR-003`.
   - Engineering policies: `RISK-01` risky changes, `DEP-01` deploy, `OPS-01` follow-up tickets.
 - `mock/services.json`: the service catalog behind the read-only MCP lookup.

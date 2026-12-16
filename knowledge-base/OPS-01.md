@@ -1,4 +1,4 @@
-# Follow-up ticket policy
+# Engineering policy: follow-up tickets
 
 Document ID: OPS-01
 Type: engineering policy

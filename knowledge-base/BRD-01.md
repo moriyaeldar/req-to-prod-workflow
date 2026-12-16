@@ -1,17 +1,17 @@
-# Business requirements: usage reporting
+# Business requirements: smart financial agent
 
 Document ID: BRD-01
 Type: business requirements
 Status: current
 
-## BRD-01#goals Business goals
+## BRD-01#vision Product vision
 
-Customers need to see and share their monthly usage without contacting support. Goal for this year: cut "send me my usage" support tickets by half.
+Orbit is a smart financial agent for households. It connects to the user's existing bank and credit card accounts through Open Finance, explains where the money goes, and suggests next steps. The product has two systems: a backend (agent engine, data and integrations) and a frontend (web app).
 
 ## BRD-01#users Users
 
-Workspace owners and admins read and download reports. Members see only their own usage.
+Primary users are adults who manage a household budget across two or more banks or card issuers. Each user sees only their own connected accounts.
 
-## BRD-01#scheduled-summaries Scheduled summaries
+## BRD-01#user-control User control
 
-Customers asked for a recurring usage summary by email. This is approved in scope for SVC-REPORTS, as long as customers can turn it off in notification settings.
+The agent explains and suggests; it never moves money on its own. Any action that moves money needs the user's explicit confirmation on the screen for that single action.
