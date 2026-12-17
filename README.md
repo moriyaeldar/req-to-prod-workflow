@@ -26,7 +26,7 @@ npm run rag R4 R5         # selected cases
 npm run approval-checks   # the four tracker checks (0, 1, 0, 1), each in an empty store
 ```
 
-Running the agent chain needs a local Temporal server
+Step-by-step run guide (Hebrew): [RUNBOOK.md](RUNBOOK.md). Running the agent chain needs a local Temporal server
 ([Temporal CLI](https://docs.temporal.io/cli)):
 
 ```bash
