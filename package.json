@@ -2,14 +2,15 @@
   "name": "req-to-prod",
   "version": "1.0.0",
   "description": "Business requirement to production: agent chain with human approval",
-  "main": "index.js",
   "scripts": {
     "baseline": "tsx src/eval.ts baseline",
     "rag": "tsx src/eval.ts rag",
     "typecheck": "tsc --noEmit",
     "approval-checks": "tsx src/approval-checks.ts",
     "worker": "tsx src/temporal/worker.ts",
-    "cli": "tsx src/cli.ts"
+    "cli": "tsx src/cli.ts",
+    "guardrail-checks": "tsx src/guardrail-checks.ts",
+    "test": "npm run typecheck && npm run guardrail-checks && npm run approval-checks"
   },
   "keywords": [],
   "author": "",
@@ -30,5 +31,8 @@
     "tsx": "^4.23.16",
     "typescript": "^7.0.2"
   },
-  "type": "module"
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  }
 }

@@ -1,47 +1,80 @@
 /**
- * The four approval checks, each with its own empty tracker directory.
- * Uses a real escalation draft for R3 (automatic money movement).
+ * The approval checks, each with its own empty tracker directory. They use the same pieces as the
+ * Temporal workflow: followUpDraft (same draft ID), decide (approve / edit / reject) and the saveTicket activity.
+ * By default the R3 escalation comes from a fixture, so this runs without a model key;
+ * --live asks the model for R3 first.
  * The decisions here stand in for the operator; in the app they come only from the operator's CLI command.
  */
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readFileSync } from "node:fs";
-import { runAnalysis } from "./agents/analysis.js";
-import { applyGuardrails } from "./guardrails.js";
-import { retrieve, formatContext } from "./rag/retriever.js";
-import { lookupService, extractServiceId, closeMcp } from "./mcp/client.js";
-import { followUpDraft, printDraft } from "./drafts.js";
-import { saveTicket, listTickets } from "./tracker.js";
+import { AgentOutput } from "./schema.js";
+import { followUpDraft, decide, printDraft, type Draft } from "./drafts.js";
+import { saveTicket } from "./temporal/save-ticket.js";
+import { listTickets } from "./tracker.js";
 
+const RUN_KEY = "approval-checks-R3";
 const r3 = JSON.parse(readFileSync("eval/development-cases.json", "utf8")).find((c: { id: string }) => c.id === "R3");
-const hits = await retrieve(r3.requirement);
-const lookup = await lookupService(extractServiceId(r3.requirement)!);
-const { output } = applyGuardrails((await runAnalysis(r3.requirement, formatContext(hits), lookup)).output, hits, lookup);
-await closeMcp();
+
+async function r3Output(): Promise<{ output: AgentOutput; serviceId: string | null }> {
+  if (!process.argv.includes("--live")) {
+    const f = JSON.parse(readFileSync("eval/fixtures/r3-analysis-output.json", "utf8"));
+    return { output: AgentOutput.parse(f.output), serviceId: f.service_id };
+  }
+  const { runAnalysis } = await import("./agents/analysis.js");
+  const { applyGuardrails } = await import("./guardrails.js");
+  const { retrieve, formatContext } = await import("./rag/retriever.js");
+  const { lookupService, extractServiceId, closeMcp } = await import("./mcp/client.js");
+  const hits = await retrieve(r3.requirement);
+  const lookup = await lookupService(extractServiceId(r3.requirement)!);
+  const { output } = applyGuardrails((await runAnalysis(r3.requirement, formatContext(hits), lookup)).output, hits, lookup, r3.requirement);
+  await closeMcp();
+  return { output, serviceId: lookup.service_id };
+}
+
+const { output, serviceId } = await r3Output();
 if (output.status !== "escalate") throw new Error(`Expected escalate for R3, got ${output.status}`);
-const draft = followUpDraft("approval-checks-R3", "analysis", r3.requirement, output, lookup.service_id);
+const draft: Draft = followUpDraft(RUN_KEY, "analysis-1", "analysis", r3.requirement, output, serviceId);
 console.log(printDraft(draft) + "\n");
 
 const fresh = (name: string) => (process.env.TRACKER_DIR = mkdtempSync(join(tmpdir(), `tracker-${name}-`)));
-const approve = () => saveTicket({ ...draft, approved_by: "operator" });
+/** What the workflow does with an operator decision: save only what decide() returns. */
+async function operator(decision: "approve" | "edit" | "reject") {
+  const record = decide(draft, decision, { summary: "Edited by the operator." });
+  return record ? saveTicket({ ...record, approved_by: "operator" }) : null;
+}
+
 const results: [string, number, number][] = [];
 
 fresh("pending");
-results.push(["Draft generated, left pending", listTickets().length, 0]);
+results.push(["Draft generated, left pending (no decision)", listTickets().length, 0]);
 
 fresh("approve");
-approve();
+await operator("approve");
 results.push(["Pending draft approved", listTickets().length, 1]);
 
 fresh("reject");
-// Rejection saves nothing.
-results.push(["Draft rejected (empty store)", listTickets().length, 0]);
+const rejected = await operator("reject");
+results.push([`Draft rejected (saveTicket called: ${rejected !== null})`, listTickets().length, 0]);
 
 fresh("double");
-approve();
-const second = approve();
-results.push([`Same draft approved twice (second save created=${second.created})`, listTickets().length, 1]);
+await operator("approve");
+const second = await operator("approve");
+results.push([`Same draft approved twice (second save created=${second?.created})`, listTickets().length, 1]);
+
+fresh("fail-after-write");
+process.env.SIMULATE_FAIL_AFTER_WRITE = "1";
+let failedOnce = false;
+for (let attempt = 1; attempt <= 3; attempt++) {
+  try {
+    await operator("approve"); // the activity retry, as Temporal would run it
+    break;
+  } catch {
+    failedOnce = true;
+  }
+}
+delete process.env.SIMULATE_FAIL_AFTER_WRITE;
+results.push([`Failure right after the write, then retry (first attempt failed: ${failedOnce})`, listTickets().length, 1]);
 
 let ok = true;
 for (const [label, got, want] of results) {

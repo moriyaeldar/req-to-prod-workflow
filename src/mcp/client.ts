@@ -1,5 +1,6 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { fileURLToPath } from "node:url";
 
 export type Lookup =
   | { service_id: string; outcome: "found"; service: Record<string, unknown> }
@@ -15,11 +16,17 @@ async function connect(): Promise<Client> {
   await c.connect(
     new StdioClientTransport({
       command: process.execPath,
-      args: ["--import", "tsx", new URL("./server.ts", import.meta.url).pathname],
-      env: { ...process.env } as Record<string, string>,
+      // fileURLToPath, not URL.pathname: pathname breaks on paths with spaces and on Windows.
+      args: ["--import", "tsx", fileURLToPath(new URL("./server.ts", import.meta.url))],
+      // The read-only server needs no secrets: pass only what it uses, never GEMINI_API_KEY.
+      env: { PATH: process.env.PATH ?? "", MCP_SIMULATE_DELAY_MS: process.env.MCP_SIMULATE_DELAY_MS ?? "0" },
       stderr: "inherit",
     }),
   );
+  // If the server process dies, reconnect on the next call instead of failing every call after it.
+  c.onclose = () => {
+    if (client === c) client = null;
+  };
   client = c;
   return c;
 }
@@ -29,11 +36,16 @@ export async function lookupService(service_id: string): Promise<Lookup> {
   try {
     const c = await connect();
     const res = await c.callTool({ name: "lookup_service", arguments: { service_id } }, undefined, { timeout: TIMEOUT_MS });
+    if (res.isError || !res.structuredContent) {
+      const text = (res.content as { type: string; text?: string }[] | undefined)?.map((c) => c.text ?? "").join(" ");
+      return { service_id, outcome: "error", error: text || "The lookup tool returned an error." };
+    }
     const data = res.structuredContent as { outcome: string; service?: Record<string, unknown> };
     if (data.outcome === "found") return { service_id, outcome: "found", service: data.service! };
     return { service_id, outcome: "not_found" };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
+    if (/not connected|closed/i.test(msg)) client = null;
     return { service_id, outcome: /timed? ?out/i.test(msg) ? "timeout" : "error", error: msg };
   }
 }
@@ -43,5 +55,8 @@ export async function closeMcp() {
   client = null;
 }
 
-/** Finds the service ID a requirement names, e.g. "For SVC-API: ...". */
-export const extractServiceId = (text: string) => text.match(/\bSVC-[A-Z0-9]+\b/)?.[0] ?? null;
+/**
+ * Finds the service ID a requirement names, e.g. "For SVC-API: ...".
+ * The last one wins, so a requester's answer ("I meant SVC-WEB") appended to the requirement corrects it.
+ */
+export const extractServiceId = (text: string) => [...text.matchAll(/\bSVC-[A-Z0-9]+(?:-[A-Z0-9]+)*\b/gi)].at(-1)?.[0].toUpperCase() ?? null;

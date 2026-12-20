@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { GoogleGenAI } from "@google/genai";
 import { loadSections, type Section } from "./sections.js";
@@ -17,7 +17,9 @@ async function embed(text: string, taskType: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_Q
       const r = await ai.models.embedContent({ model: EMBED_MODEL, contents: text, config: { taskType } });
       return r.embeddings![0].values!;
     } catch (e) {
-      if (i >= 3) throw e;
+      const msg = e instanceof Error ? e.message : String(e);
+      const transient = /\b(429|500|502|503|504)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|DEADLINE_EXCEEDED|fetch failed|ECONNRESET|ETIMEDOUT/i.test(msg);
+      if (!transient || i >= 3) throw e;
       await new Promise((res) => setTimeout(res, 1000 * 2 ** i));
     }
   }
@@ -25,7 +27,12 @@ async function embed(text: string, taskType: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_Q
 
 /** Builds the index, re-embedding only sections whose text changed. Cached in data/index.json. */
 export async function buildIndex(): Promise<Indexed[]> {
-  const cached: Indexed[] = existsSync(INDEX_PATH) ? JSON.parse(readFileSync(INDEX_PATH, "utf8")) : [];
+  let cached: Indexed[] = [];
+  try {
+    if (existsSync(INDEX_PATH)) cached = JSON.parse(readFileSync(INDEX_PATH, "utf8"));
+  } catch {
+    console.warn(`${INDEX_PATH} is unreadable; rebuilding the index.`);
+  }
   const byHash = new Map(cached.map((c) => [c.hash, c.vector]));
   const out: Indexed[] = [];
   for (const s of loadSections()) {
@@ -35,7 +42,9 @@ export async function buildIndex(): Promise<Indexed[]> {
     out.push({ ...s, hash, vector });
   }
   mkdirSync("data", { recursive: true });
-  writeFileSync(INDEX_PATH, JSON.stringify(out));
+  const tmp = `${INDEX_PATH}.${process.pid}.tmp`;
+  writeFileSync(tmp, JSON.stringify(out));
+  renameSync(tmp, INDEX_PATH); // atomic: an interrupted write never leaves a broken index
   return out;
 }
 
@@ -45,13 +54,18 @@ const cosine = (a: number[], b: number[]) => {
   return d / Math.sqrt(na * nb);
 };
 
-let index: Indexed[] | null = null;
+// One shared build: two activities starting at once on a cold index do not build it twice.
+let index: Promise<Indexed[]> | null = null;
 
 /** Top-k sections for a query, by cosine similarity. Archived sections can be retrieved but are labeled. */
 export async function retrieve(query: string, k = 5): Promise<Hit[]> {
-  index ??= await buildIndex();
+  index ??= buildIndex().catch((e) => {
+    index = null; // let the next call try again
+    throw e;
+  });
+  const sections = await index;
   const q = await embed(query, "RETRIEVAL_QUERY");
-  return index
+  return sections
     .map(({ vector, hash, ...s }) => ({ ...s, score: cosine(q, vector) }))
     .sort((a, b) => b.score - a.score)
     .slice(0, k);

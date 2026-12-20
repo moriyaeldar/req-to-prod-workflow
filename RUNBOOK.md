@@ -23,8 +23,11 @@ cp .env.example .env        # ולשים את המפתח של Gemini בשורה 
 npm run typecheck
 npm run baseline            # 8 הדרישות בלי מסמכים
 npm run rag                 # 8 הדרישות עם RAG (בפעם הראשונה בונה את האינדקס)
-npm run approval-checks     # ארבע בדיקות האישור: 0, 1, 0, 1
+npm run approval-checks     # בדיקות האישור: 0, 1, 0, 1 וכשל אחרי כתיבה. לא צריך מפתח
+npm run guardrail-checks    # בדיקות ה-guardrails בלי מפתח
 ```
+
+לפני הדגמה כדאי להריץ פעם אחת `npm run rag R1`, כדי שהאינדקס (`data/index.json`) כבר יהיה בנוי.
 
 ## 3. שרשרת הסוכנים ב-Temporal
 
@@ -57,6 +60,7 @@ npm run cli -- approve <id>                    # אישור
 npm run cli -- edit <id> "<סיכום חדש>"          # עריכה ואישור
 npm run cli -- reject <id> "<סיבה>"             # דחייה, לא נשמר כלום
 npm run cli -- answer <id> "<תשובה>"            # תשובה לשאלה (needs_info)
+npm run cli -- override <id> "<סיבה>"           # המשך למרות הסלמה, באחריות המפעילה
 npm run cli -- status <id>                     # מה קורה עכשיו
 npm run cli -- tracker                         # מה נשמר בטראקר
 ```
@@ -74,10 +78,15 @@ npm run cli -- tracker                         # מה נשמר בטראקר
 
 ## 4. בדיקת הבונוס (Worker restart + כשל אחרי כתיבה)
 
-1. טרמינל 3, עם טראקר ריק ונפרד:
+1. טרמינל 2: עוצרים את ה-Worker הרגיל ומפעילים אותו עם טראקר ריק ונפרד:
 
    ```bash
-   export TRACKER_DIR=data/bonus
+   TRACKER_DIR=data/bonus npm run worker
+   ```
+
+   טרמינל 3:
+
+   ```bash
    npm run cli -- start "For SVC-PAYMENTS: at the end of each month, have the agent automatically move the user's leftover money to their savings account."
    ```
 
@@ -95,17 +104,19 @@ npm run cli -- tracker                         # מה נשמר בטראקר
    npm run cli -- approve <id>
    ```
 
-   ה-Activity כותב את הטיקט, נכשל בכוונה, ו-Temporal מריץ אותו שוב. ב-UI רואים את הניסיון החוזר בהיסטוריה.
+   ה-Activity כותב את הטיקט, נכשל בכוונה, ו-Temporal מריץ אותו שוב אחרי 5 שניות. ב-UI רואים את ה-Activity הממתין עם attempt 2. בלוג של `status` מופיע `created=false`: הניסיון החוזר מצא את הטיקט ולא יצר כפילות.
 5. בודקים שיש טיקט אחד בלבד:
 
    ```bash
-   npm run cli -- tracker      # צריך להראות: 1 ticket(s)
+   TRACKER_DIR=data/bonus npm run cli -- tracker      # צריך להראות: 1 ticket(s)
    ```
 
 לפני ריצה נקייה מוחקים את התיקייה `data/bonus`.
 
 ## אם משהו נתקע
 
-- `Connection refused` ב-CLI או ב-Worker: שרת Temporal (טרמינל 1) לא רץ.
+- `Cannot reach the Temporal server` ב-CLI או `Connection refused` ב-Worker: שרת Temporal (טרמינל 1) לא רץ.
 - הפקודה `status` לא עונה: ה-Worker לא רץ, כי הוא זה שעונה על שאילתות.
+- לא לשנות קוד ב-`src/temporal/workflows.ts` בין `start` לבין הפעלה מחדש של ה-Worker, אחרת Temporal יזרוק nondeterminism error.
+- אם סוכן נכשל (למשל מפתח לא תקין), הריצה עוצרת במצב `stopped` והשגיאה מופיעה בלוג של `status`.
 - שגיאה 503 מ-Gemini: עומס זמני. הקוד מנסה שוב לבד, ואם זה ממשיך מחכים דקה.

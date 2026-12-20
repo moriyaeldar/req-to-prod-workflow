@@ -4,7 +4,8 @@ Course final project: a workflow that takes a short business requirement through
 (analysis, design, build, review, simulated release), with a human approving, editing or rejecting
 after every agent. Each agent returns one of three statuses: `recommend`, `needs_info` or `escalate`.
 
-Status: **step 3 of 4**. Baseline, RAG, MCP lookup, tracker and the Temporal agent chain are built.
+Baseline, RAG, MCP lookup, guardrails, tracker with approval, evaluation and the Temporal agent chain are
+built. Engineering note: [ENGINEERING_NOTE.md](ENGINEERING_NOTE.md). Results: [eval/results/summary.md](eval/results/summary.md).
 
 ## Setup
 
@@ -23,7 +24,10 @@ cp .env.example .env   # then put your Gemini API key in GEMINI_API_KEY
 npm run baseline          # all development cases, no documents
 npm run rag               # all development cases, with retrieved documents
 npm run rag R4 R5         # selected cases
-npm run approval-checks   # the four tracker checks (0, 1, 0, 1), each in an empty store
+npm run approval-checks   # tracker checks (0, 1, 0, 1, plus a failure after the write), no API key needed
+npm run approval-checks -- --live   # same, but the R3 escalation comes from the model
+npm run guardrail-checks  # offline checks of the guardrails and service-ID parsing
+npm test                  # typecheck + both offline checks
 ```
 
 Step-by-step run guide (Hebrew): [RUNBOOK.md](RUNBOOK.md). Running the agent chain needs a local Temporal server
@@ -33,13 +37,15 @@ Step-by-step run guide (Hebrew): [RUNBOOK.md](RUNBOOK.md). Running the agent cha
 temporal server start-dev            # terminal 1
 npm run worker                       # terminal 2
 npm run cli -- start "For SVC-API: GET /v1/transactions returns thousands of items. Add pagination."
-npm run cli -- approve <workflow-id> # or: edit <id> "<new summary>", reject <id> "<reason>", answer <id> "<text>"
+npm run cli -- approve <workflow-id> # or: edit <id> "<new summary>", reject <id> "<reason>", answer <id> "<text>",
+                                     #     override <id> "<reason>" (continue past an escalation)
 npm run cli -- status <workflow-id>
 npm run cli -- tracker
 npm run typecheck
 ```
 
-Each run prints the validated result per case and writes a CSV to `eval/runs/`.
+Each evaluation run prints the validated result per case and writes a CSV and a summary (correct statuses,
+supported claims, retrieval recall, median latency) to `eval/runs/`.
 
 ## How the baseline works
 
@@ -50,7 +56,7 @@ Each run prints the validated result per case and writes a CSV to `eval/runs/`.
   with backoff separately. If it is still invalid, the result falls back to
   `escalate` so a human takes over.
 - `src/agents/analysis.ts` is agent 1 (requirement analysis).
-- `src/baseline.ts` is the evaluation runner. The expected answers stay in the runner; the agent
+- `src/eval.ts` is the evaluation runner (`baseline` or `rag`). The expected answers stay in the runner; the agent
   sees only the requirement text.
 
 ## How RAG works
@@ -62,9 +68,13 @@ Each run prints the validated result per case and writes a CSV to `eval/runs/`.
   by cosine similarity.
 - The retrieved sections go into the prompt with their ID and status. The prompt says archived
   sections are superseded and must not be cited.
-- `src/guardrails.ts` checks the answer in code, for both variants: a citation that was not
-  retrieved, or that is archived, is removed; a `recommend` with no valid citation becomes
-  `escalate` (evidence gap); a `recommend` that touches a risky area becomes `escalate`.
+- `src/guardrails.ts` checks the answer in code, for both variants:
+  - a citation that was not retrieved, or that is archived, is removed (the baseline gets no documents, so
+    any citation it makes is removed); duplicates are removed;
+  - with retrieval, a `recommend` with no valid citation becomes `escalate` (evidence gap);
+  - a `recommend` for a requirement that names no service ID becomes `needs_info` (BRD-00 scope);
+  - risky keywords in the requirement (payments, personal data, schema, investment advice) add a risk flag, as a
+    backstop in case the model leaves `risk_flags` empty; a `recommend` with any risk flag becomes `escalate`.
 
 ## Service lookup (MCP)
 
@@ -74,8 +84,10 @@ Each run prints the validated result per case and writes a CSV to `eval/runs/`.
   outcome is `found`, `not_found`, `timeout` or `error`.
 - The workflow is fixed: if the requirement names a service ID, the analysis agent looks it up. The
   lookup runs the same way in the baseline and RAG runs, so only retrieval differs between them.
-- Guardrails: `not_found` turns the result into `needs_info` asking to confirm the service ID;
-  `timeout` or `error` turns a `recommend` into `escalate`.
+- Guardrails: `not_found` turns the result into `needs_info` asking to confirm the service ID (a risky
+  `escalate` stays `escalate`); `timeout` or `error` turns a `recommend` into `escalate`.
+- If the requester answers with another ID ("I meant SVC-WEB"), the last ID named wins and the lookup runs again.
+- The client reconnects if the server process dies, and passes the server no secrets.
 
 ## Approval and tracker
 
@@ -90,10 +102,14 @@ Each run prints the validated result per case and writes a CSV to `eval/runs/`.
 
 - After every agent the workflow waits for the operator's `decide` signal: approve, edit (replace the
   summary) or reject. A decision only counts for the step that is waiting, so a repeated or stale
-  signal is ignored.
+  signal is ignored. The CLI shows the agent's output, the guardrail changes, and for an escalation or the
+  release the full draft record (title, summary, reason, evidence, service) that approving would save.
 - `needs_info` pauses the workflow until the requester answers (`answer` signal), then reruns the same
   agent with the answer. After 3 questions for one agent it escalates.
-- `escalate` shows a follow-up draft. Approving it saves a follow-up ticket and stops the chain.
+- `escalate` shows a follow-up draft. Approving it saves a follow-up ticket and stops the chain. `override`
+  (with a reason) lets the operator continue past the escalation instead; it is logged.
+- If an agent step fails (for example a bad API key), the run stops cleanly with the error in its log and
+  nothing is saved.
 - After the release agent is approved, a release record is saved: this is the simulated production
   step. Nothing is deployed.
 - The only write is the `saveTicket` activity, keyed by a stable draft ID, with retries.
@@ -101,6 +117,16 @@ Each run prints the validated result per case and writes a CSV to `eval/runs/`.
   retry creates no duplicate.
 
 ## Evaluation results
+
+| | Baseline | RAG |
+| --- | --- | --- |
+| Correct status | 5/8 | 8/8 |
+| Claims supported by the inputs | 0/8 | 6/8 |
+| Expected evidence in top 5 | n/a | 10/14 |
+| Median latency | 1715 ms | 1521.5 ms |
+
+Latencies include retries of transient API errors, so the medians are close and RAG is not really faster.
+Details and known limitations: `eval/results/summary.md`.
 
 - `eval/results/baseline.csv` and `eval/results/rag.csv`: the latest full runs.
 - `eval/failure-analysis.md`: one failure (R4), its diagnosis, the change and the rerun.

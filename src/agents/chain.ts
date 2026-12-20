@@ -21,6 +21,9 @@ Only cite evidence IDs that appear in the provided documents. Sections marked st
 Put your result for this step in "summary" and the next step in "next_action".`;
 
 export function runChainAgent(agent: Exclude<AgentName, "analysis">, requirement: string, history: { agent: string; output: AgentOutput }[], context: string) {
+  // The release agent checks the deploy policy's release days, so it needs today's date (set here, not in the workflow).
+  const today = new Date();
+  const date = agent === "release" ? `\n\nToday is ${today.toLocaleDateString("en-US", { weekday: "long" })}, ${today.toISOString().slice(0, 10)}.` : "";
   const prior = history.map((h) => `${h.agent} (approved by a human): ${h.output.summary} Next: ${h.output.next_action}`).join("\n");
-  return callAgent(`${ROLES[agent]}\n\n${COMMON}`, `Documents:\n${context}\n\nRequirement:\n${requirement}\n\nApproved previous steps:\n${prior}`);
+  return callAgent(`${ROLES[agent]}\n\n${COMMON}`, `Documents:\n${context}\n\nRequirement:\n${requirement}\n\nApproved previous steps:\n${prior}${date}`);
 }
