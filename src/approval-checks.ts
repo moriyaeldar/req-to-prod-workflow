@@ -1,6 +1,7 @@
 /**
- * The approval checks, each with its own empty tracker directory. They use the same pieces as the
- * Temporal workflow: followUpDraft (same draft ID), decide (approve / edit / reject) and the saveTicket activity.
+ * The approval checks, each with its own empty tracker directory. They share the draft code with the
+ * Temporal workflow (followUpDraft gives the same draft ID, decide applies an edit) and call the real
+ * saveTicket activity. The workflow's own reject and pending paths are covered by npm run workflow-sim.
  * By default the R3 escalation comes from a fixture, so this runs without a model key;
  * --live asks the model for R3 first.
  * The decisions here stand in for the operator; in the app they come only from the operator's CLI command.

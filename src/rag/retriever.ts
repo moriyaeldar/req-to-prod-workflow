@@ -6,7 +6,7 @@ import { loadSections, type Section } from "./sections.js";
 
 const EMBED_MODEL = process.env.GEMINI_EMBEDDING_MODEL ?? "gemini-embedding-2";
 const INDEX_PATH = "data/index.json";
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!, httpOptions: { timeout: 60_000 } });
 
 type Indexed = Section & { hash: string; vector: number[] };
 export type Hit = Section & { score: number };

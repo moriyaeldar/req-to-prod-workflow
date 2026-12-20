@@ -55,8 +55,18 @@ export async function closeMcp() {
   client = null;
 }
 
+const SVC_ID = /\bSVC-[A-Z0-9]+(?:-[A-Z0-9]+)*\b/gi;
+
 /**
- * Finds the service ID a requirement names, e.g. "For SVC-API: ...".
- * The last one wins, so a requester's answer ("I meant SVC-WEB") appended to the requirement corrects it.
+ * Finds the service ID a requirement names, e.g. "For SVC-API: ...": the first one in the requirement.
+ * If a requester's answer appended by the workflow ("Requester's answer to ...") names an ID, the latest
+ * such answer wins, so "I meant SVC-WEB" corrects it. A requirement that mentions a second service keeps the first.
  */
-export const extractServiceId = (text: string) => [...text.matchAll(/\bSVC-[A-Z0-9]+(?:-[A-Z0-9]+)*\b/gi)].at(-1)?.[0].toUpperCase() ?? null;
+export function extractServiceId(text: string): string | null {
+  const [requirement, ...answers] = text.split(/\nRequester's answer to /);
+  for (const a of answers.reverse()) {
+    const ids = [...a.matchAll(SVC_ID)];
+    if (ids.length) return ids.at(-1)![0].toUpperCase();
+  }
+  return requirement.match(new RegExp(SVC_ID.source, "i"))?.[0].toUpperCase() ?? null;
+}

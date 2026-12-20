@@ -38,6 +38,24 @@ check("answer appended to the requirement corrects the service ID",
 check("service ID: lower case and hyphenated IDs",
   extractServiceId("for svc-api: x") === "SVC-API" && extractServiceId("For SVC-OPEN-FIN: x") === "SVC-OPEN-FIN");
 
+check("a second service mentioned in the requirement does not replace the first",
+  extractServiceId("For SVC-WEB: display data from SVC-API") === "SVC-WEB");
+for (const benign of [
+  "For SVC-WEB: show available funds on the dashboard.",
+  "For SVC-API: investigate slow responses on GET /v1/transactions.",
+  "For SVC-WEB: add a stock photo to the empty state.",
+  "For SVC-WEB: show a permissions banner when consent expires.",
+  "For SVC-WEB: show the payment history page with filters.",
+  "For SVC-PAYMENTS: fix a typo in the payments page title.",
+  "For SVC-API: write a migration guide for API v2 clients.",
+]) check(`no risky keyword in a benign requirement: "${benign}" [${riskyAreasIn(benign).join(", ")}]`, riskyAreasIn(benign).length === 0);
+for (const [risky, flag] of [
+  ["For SVC-PAYMENTS: automatically schedule monthly transfers to savings.", "payments"],
+  ["For SVC-API: give the support team access to customers' transactions.", "security"],
+  ["For SVC-LEDGER: add a column for the merchant category.", "db"],
+  ["For SVC-AGENT: suggest ETFs for the user's savings.", "regulated_advice"],
+] as const) check(`risky keyword found: "${risky}" -> ${flag}`, riskyAreasIn(risky).includes(flag));
+
 type Case = { id: string; requirement: string; expected: { status: string; risk_flags: string[] } };
 const cases: Case[] = JSON.parse(readFileSync("eval/development-cases.json", "utf8"));
 for (const c of cases) {

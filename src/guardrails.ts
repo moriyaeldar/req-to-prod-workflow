@@ -11,14 +11,15 @@ type RiskFlag = AgentOutput["risk_flags"][number];
  * Deliberately narrow and keyword-based (RISK-01 areas); the model's own flags remain the main signal.
  */
 const RISKY_TEXT: [RiskFlag, RegExp][] = [
-  ["payments", /\b(payments?|pay out|transfer(s|ring)? money|move (the user'?s? )?(leftover |their )?money|money movement|withdraw\w*)\b/i],
-  ["security", /\b(passwords?|permissions?|bank account numbers?|account numbers?|personal data|PII|credentials?|access to customers?)\b/i],
-  ["db", /\b(database schema|schema change|migration|drop (a |the )?(table|column)|new (table|column))\b/i],
-  ["regulated_advice", /\b(stocks?|funds?|invest\w*|pension|insurance|securities)\b/i],
+  ["payments", /\b(make|send|initiate|automat\w*|schedul\w*)\b[^.]{0,40}\b(payments?|transfers?)\b|\b(transfer|move|withdraw)\w*\b[^.]{0,30}\bmoney\b|\bmoney movement\b|\bpay out\b/i],
+  ["security", /\b(passwords?|credentials?|bank account numbers?|full account numbers?|personal data|PII)\b|\b(grant|give|change|expand)\w*\b[^.]{0,30}\b(permissions?|access)\b|\b(see|view|access)\w*\b[^.]{0,30}\bcustomers?'? (data|accounts?|transactions?)\b/i],
+  ["db", /\b(database schema|schema change|(add|drop|rename)\w* (a |the )?(table|column)|new (table|column)|data migration)\b/i],
+  ["regulated_advice", /\b(recommend|suggest|advise|pick)\w*\b[^.]{0,40}\b(stocks?|funds?|ETFs?|bonds?|securities|pension|insurance|investments?)\b|\binvestment advice\b/i],
 ];
 
 export function riskyAreasIn(text: string): RiskFlag[] {
-  return RISKY_TEXT.filter(([, re]) => re.test(text)).map(([flag]) => flag);
+  const plain = text.replace(/\bSVC-[A-Z0-9-]+\b/gi, " "); // a service name is not a risky change
+  return RISKY_TEXT.filter(([, re]) => re.test(plain)).map(([flag]) => flag);
 }
 
 /**

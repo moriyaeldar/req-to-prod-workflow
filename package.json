@@ -10,7 +10,8 @@
     "worker": "tsx src/temporal/worker.ts",
     "cli": "tsx src/cli.ts",
     "guardrail-checks": "tsx src/guardrail-checks.ts",
-    "test": "npm run typecheck && npm run guardrail-checks && npm run approval-checks"
+    "test": "npm run typecheck && npm run guardrail-checks && npm run approval-checks && npm run workflow-sim",
+    "workflow-sim": "tsx src/workflow-sim.ts"
   },
   "keywords": [],
   "author": "",

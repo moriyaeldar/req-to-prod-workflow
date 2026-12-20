@@ -37,8 +37,8 @@ The fix was to embed each section separately and cache the vectors by a hash of 
 A second example came from reviewing the Temporal workflow the assistant wrote, before running it: after a
 decision the workflow left its phase as `waiting`, so the CLI printed a stale state after every approval and the
 tracker could look empty right after approving. A code review caught it and the workflow now marks itself
-`running` as soon as a decision arrives (`src/temporal/workflows.ts`), with an offline simulation of the
-approve, answer, override, reject and failure paths.
+`running` as soon as a decision arrives (`src/temporal/workflows.ts`). The fix is covered by an offline
+simulation of the approve, answer, override, reject and failure paths (`npm run workflow-sim`).
 
 ## What I would do next
 

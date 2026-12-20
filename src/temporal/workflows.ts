@@ -1,4 +1,4 @@
-import { proxyActivities, defineSignal, defineQuery, setHandler, condition, workflowInfo } from "@temporalio/workflow";
+import { proxyActivities, defineSignal, defineQuery, setHandler, condition, workflowInfo, isCancellation } from "@temporalio/workflow";
 import type * as activities from "./activities.js";
 import type { AgentOutput } from "../schema.js";
 import { followUpDraft, releaseDraft, decide, type Draft } from "../drafts.js";
@@ -72,6 +72,7 @@ export async function requirementToProduction(requirement: string): Promise<Stat
       try {
         result = await runAgent(agent, context, state.approved.map(({ agent, output }) => ({ agent, output })));
       } catch (e) {
+        if (isCancellation(e)) throw e; // a cancelled workflow stays cancelled
         // A failed agent step stops this run cleanly instead of failing the workflow; nothing is saved.
         state.phase = "stopped";
         state.log.push(`${agent}: failed (${e instanceof Error ? (e.cause instanceof Error ? e.cause.message : e.message) : String(e)}); nothing saved`);

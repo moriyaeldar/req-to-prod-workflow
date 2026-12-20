@@ -27,7 +27,8 @@ npm run rag R4 R5         # selected cases
 npm run approval-checks   # tracker checks (0, 1, 0, 1, plus a failure after the write), no API key needed
 npm run approval-checks -- --live   # same, but the R3 escalation comes from the model
 npm run guardrail-checks  # offline checks of the guardrails and service-ID parsing
-npm test                  # typecheck + both offline checks
+npm run workflow-sim      # offline simulation of the workflow's decisions (no Temporal server)
+npm test                  # typecheck + the three offline checks
 ```
 
 Step-by-step run guide (Hebrew): [RUNBOOK.md](RUNBOOK.md). Running the agent chain needs a local Temporal server
@@ -108,8 +109,9 @@ supported claims, retrieval recall, median latency) to `eval/runs/`.
   agent with the answer. After 3 questions for one agent it escalates.
 - `escalate` shows a follow-up draft. Approving it saves a follow-up ticket and stops the chain. `override`
   (with a reason) lets the operator continue past the escalation instead; it is logged.
-- If an agent step fails (for example a bad API key), the run stops cleanly with the error in its log and
-  nothing is saved.
+- If an agent step fails after its retries (for example retrieval cannot reach the embeddings API), the run
+  stops cleanly with the error in its log and nothing is saved. If only the model call fails, the agent's
+  fallback result is an `escalate` marked "model fallback" in the log, so a human takes over.
 - After the release agent is approved, a release record is saved: this is the simulated production
   step. Nothing is deployed.
 - The only write is the `saveTicket` activity, keyed by a stable draft ID, with retries.
@@ -128,7 +130,8 @@ supported claims, retrieval recall, median latency) to `eval/runs/`.
 Latencies include retries of transient API errors, so the medians are close and RAG is not really faster.
 Details and known limitations: `eval/results/summary.md`.
 
-- `eval/results/baseline.csv` and `eval/results/rag.csv`: the latest full runs.
+- `eval/results/baseline.csv` and `eval/results/rag.csv`: the last full runs (made before the code-review
+  guardrail changes; see the summary for what that means).
 - `eval/failure-analysis.md`: one failure (R4), its diagnosis, the change and the rerun.
 
 ## Data
