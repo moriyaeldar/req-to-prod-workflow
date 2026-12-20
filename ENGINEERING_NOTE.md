@@ -20,7 +20,7 @@ evaluation and one failure analysis, and last the Temporal agent chain (bonus).
 - The steps are known in advance (analysis, design, build, review, release), so a fixed chain is simpler to
   test and to explain than an agent that chooses its own tools.
 - Every step must stop for a human decision. A workflow makes that pause explicit and durable: Temporal keeps
-  the pending step through a worker restart, and approvals arrive only as signals from the operator CLI.
+  the pending step through a worker restart, and approvals arrive only as signals from the operator (CLI or the local web UI).
 - The model never decides anything alone: its output is validated against a schema, then checked in code
   (citations must be retrieved and current, a recommend without evidence or with a risk flag becomes escalate,
   an unknown service becomes needs_info). Only then does a human approve, edit or reject.

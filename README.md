@@ -28,7 +28,8 @@ npm run approval-checks   # tracker checks (0, 1, 0, 1, plus a failure after the
 npm run approval-checks -- --live   # same, but the R3 escalation comes from the model
 npm run guardrail-checks  # offline checks of the guardrails and service-ID parsing
 npm run workflow-sim      # offline simulation of the workflow's decisions (no Temporal server)
-npm test                  # typecheck + the three offline checks
+npm run web-checks        # offline checks of the web UI's server (no Temporal server)
+npm test                  # typecheck + all the offline checks
 ```
 
 Step-by-step run guide (Hebrew): [RUNBOOK.md](RUNBOOK.md). Running the agent chain needs a local Temporal server
@@ -43,6 +44,12 @@ npm run cli -- approve <workflow-id> # or: edit <id> "<new summary>", reject <id
 npm run cli -- status <workflow-id>
 npm run cli -- tracker
 npm run typecheck
+```
+
+Instead of the CLI, the operator can use the local web UI (same signals and query as the CLI):
+
+```bash
+npm run web                          # then open http://localhost:4300
 ```
 
 Each evaluation run prints the validated result per case and writes a CSV and a summary (correct statuses,
@@ -101,8 +108,8 @@ supported claims, retrieval recall, median latency) to `eval/runs/`.
 
 - `src/tracker.ts` is the tracker: `data/tracker/tickets.json` (or `TRACKER_DIR`). `saveTicket` is
   idempotent by `draft_id` and writes atomically.
-- Nothing is saved until an operator approves through the CLI. Requirement text and model output cannot
-  approve anything: approvals arrive only as a Temporal signal sent by `npm run cli`.
+- Nothing is saved until an operator approves through the CLI or the web UI. Requirement text and model output
+  cannot approve anything: approvals arrive only as a Temporal signal sent by `npm run cli` or `npm run web`.
 
 ## Agent chain (Temporal)
 
@@ -128,6 +135,24 @@ supported claims, retrieval recall, median latency) to `eval/runs/`.
 - The only write to the tracker is the `saveTicket` activity, keyed by a stable draft ID, with retries.
   `SIMULATE_FAIL_AFTER_WRITE=1` makes the first attempt fail right after writing, to show that the
   retry creates no duplicate.
+
+## Operator web UI
+
+`npm run web` serves a small page on http://localhost:4300 (`WEB_PORT`) that does what the CLI does, with buttons:
+start a run from requirement text, list the runs, show the pending step (status, summary, next action, evidence,
+risks, question, guardrail changes and the tracker record that approving would save), approve, edit (summary and
+next action), reject, answer and override, plus a tracker view. No framework: `src/web/server.ts` (Node `http`),
+`src/web/index.html` (plain JavaScript), `src/web/temporal-backend.ts` (the Temporal client calls).
+
+- It uses the same `decide` / `answer` signals and `state` query as `src/cli.ts`, and the same rules (answer only
+  a question, override only an escalation and with a reason). The page sends the step ID it showed, so a click
+  on a step that was already decided (for example from the CLI) is refused instead of applied to the next step.
+- It listens on 127.0.0.1 only, and accepts a change only as a JSON request from its own page on `localhost`,
+  so another site open in the same browser cannot approve anything. Model text is shown with `textContent`.
+- The operator name in the log is `OPERATOR` (or the OS user), as in the CLI. New runs store the requirement
+  in the workflow memo so the list can show it; the CLI does the same now.
+- `npm run web-checks` (part of `npm test`) drives the server over HTTP against the real workflow code with
+  Temporal mocked out: start, approve, edit, reject, override, answer, the tracker, and the refused requests.
 
 ## Evaluation results
 

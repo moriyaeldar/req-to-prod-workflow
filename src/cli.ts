@@ -1,5 +1,6 @@
 /**
- * Operator CLI. Approvals come only from these commands, never from requirement text or model output.
+ * Operator CLI. Approvals come only from these commands (or the same actions in the web UI, npm run web),
+ * never from requirement text or model output.
  *   start "<requirement>"           start a workflow, prints its ID
  *   status <id>                     show the pending step and the log
  *   approve <id>                    approve the pending step
@@ -12,10 +13,9 @@
  */
 import "dotenv/config";
 import { Connection, Client } from "@temporalio/client";
-import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { decideSignal, answerSignal, stateQuery, requirementToProduction, type State } from "./temporal/workflows.js";
-import { TASK_QUEUE } from "./temporal/shared.js";
+import { TASK_QUEUE, newRunId } from "./temporal/shared.js";
 import { listTickets, trackerDir } from "./tracker.js";
 import { printDraft } from "./drafts.js";
 import { runOutputDir } from "./step-files.js";
@@ -108,8 +108,9 @@ async function main() {
   switch (cmd) {
     case "start": {
       const requirement = need(id, "requirement text");
-      const wid = `req-${createHash("sha256").update(requirement).digest("hex").slice(0, 8)}-${Date.now().toString(36)}`;
-      await client.workflow.start(requirementToProduction, { taskQueue: TASK_QUEUE, workflowId: wid, args: [requirement] });
+      const wid = newRunId(requirement);
+      // The memo lets the web UI show the requirement in its run list.
+      await client.workflow.start(requirementToProduction, { taskQueue: TASK_QUEUE, workflowId: wid, args: [requirement], memo: { requirement } });
       console.log(`started ${wid}`);
       await settle(wid, null);
       break;
