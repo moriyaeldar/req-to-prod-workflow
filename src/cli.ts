@@ -12,6 +12,7 @@
 import "dotenv/config";
 import { Connection, Client } from "@temporalio/client";
 import { createHash } from "node:crypto";
+import { pathToFileURL } from "node:url";
 import { decideSignal, answerSignal, stateQuery, requirementToProduction, type State } from "./temporal/workflows.js";
 import { TASK_QUEUE } from "./temporal/shared.js";
 import { listTickets, trackerDir } from "./tracker.js";
@@ -27,18 +28,32 @@ const need = (v: string | undefined, what: string) => {
   return v;
 };
 
-function show(s: State) {
+const list = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
+
+/**
+ * Prints the workflow state. Every field is read defensively: a workflow started by an older worker
+ * (before a code update) has a smaller state, and the operator must still be able to see and decide on it.
+ */
+export function show(s: State) {
   console.log(`phase: ${s.phase}`);
-  for (const l of s.log) console.log(`  ${l}`);
+  for (const l of list(s.log)) console.log(`  ${l}`);
   const p = s.pending;
   if (!p) return;
-  const o = p.output;
+  const o = (p.output ?? {}) as Partial<State["pending"] & {}>["output"] & Record<string, unknown>;
+  const risks = list(o?.risk_flags);
   console.log(`\npending ${p.kind} for ${p.agent} (step ${p.stepId})${p.fallback ? "  [model fallback: no automatic result]" : ""}`);
-  console.log(`  status:   ${o.status}\n  summary:  ${o.summary}\n  next:     ${o.next_action}\n  evidence: ${o.evidence_ids.join(", ") || "none"}${o.risk_flags.length ? `\n  risks:    ${o.risk_flags.join(", ")}` : ""}${o.question ? `\n  question: ${o.question}` : ""}`);
-  if (p.guardrails.length) console.log(`  guardrails: ${p.guardrails.join("; ")}`);
+  console.log(`  status:   ${o?.status ?? "?"}`);
+  console.log(`  summary:  ${o?.summary ?? ""}`);
+  console.log(`  next:     ${o?.next_action ?? ""}`);
+  console.log(`  evidence: ${list(o?.evidence_ids).join(", ") || "none"}`);
+  if (risks.length) console.log(`  risks:    ${risks.join(", ")}`);
+  if (o?.question) console.log(`  question: ${o.question}`);
+  const guardrails = list(p.guardrails);
+  if (guardrails.length) console.log(`  guardrails: ${guardrails.join("; ")}`);
   if (s.serviceId) console.log(`  service:  ${s.serviceId}`);
-  if (p.draft) console.log(`\nIf approved, this record is saved to the tracker:\n${printDraft(p.draft)}`);
-  console.log(`\nNext: ${p.kind === "answer" ? "answer <id> \"<text>\" (or reject <id>)" : p.kind === "escalation" ? "approve | edit | reject | override" : "approve | edit | reject"}`);
+  if (p.draft) console.log(`\nIf approved, this record is saved to the tracker:\n${printDraft({ ...p.draft, evidence_ids: list(p.draft.evidence_ids) })}`);
+  if (p.guardrails === undefined) console.log(`\nNote: this workflow was started by an older worker. Restart "npm run worker" after pulling new code, then start a new run.`);
+  console.log(`\nNext: ${p.kind === "answer" ? 'answer <id> "<text>" (or reject <id>)' : p.kind === "escalation" ? "approve | edit | reject | override" : "approve | edit | reject"}`);
 }
 
 async function main() {
@@ -126,7 +141,9 @@ async function main() {
   }
 }
 
-main()
+// Run only as the entry point (npm run cli), so the workflow simulation can import show().
+const isEntry = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isEntry) main()
   .then(() => process.exit(0))
   .catch((e: unknown) => {
     const msg = e instanceof Error ? e.message : String(e);
