@@ -138,7 +138,7 @@ Details and known limitations: `eval/results/summary.md`.
 
 - `eval/development-cases.json`: 8 development requirements (R1 to R8) with expected status,
   evidence IDs and service lookup outcome.
-- `knowledge-base/`: 15 documents for **Orbit**, a fictional startup's smart financial agent with a
+- `knowledge-base/`: 16 documents for **Orbit**, a fictional startup's smart financial agent with a
   backend and a frontend, connected to banks through Open Finance. Each section has an ID such as
   `SPEC-03#pagination`:
   - Business requirements: `BRD-00` requirement standard, `BRD-01` product vision, `BRD-02` Open Finance
@@ -147,5 +147,7 @@ Details and known limitations: `eval/results/summary.md`.
     `SPEC-03` public API and `SPEC-04` agent behavior (backend).
   - Architecture: `ARCH-01` system overview, `ARCH-02` data ownership and personal data, `ADR-003`
     Open Finance sync. `ADR-001` (screen scraping) is archived and superseded by `ADR-003`.
-  - Engineering policies: `RISK-01` risky changes, `DEP-01` deploy, `OPS-01` follow-up tickets.
-- `mock/services.json`: the service catalog behind the read-only MCP lookup.
+  - Engineering policies: `RISK-01` risky changes, `DEP-01` deploy, `OPS-01` follow-up tickets,
+    `ENG-01` code rules.
+- `mock/services.json`: the service catalog behind the read-only MCP lookup (owner team, last test run, risk
+  areas it touches and the services it depends on).

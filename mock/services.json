@@ -1,9 +1,9 @@
 [
-  { "service_id": "SVC-WEB", "system": "frontend", "name": "orbit-web", "owner_team": "Frontend", "last_test_run": "passed", "touches": [] },
-  { "service_id": "SVC-API", "system": "backend", "name": "orbit-api", "owner_team": "Platform", "last_test_run": "passed", "touches": ["security"] },
-  { "service_id": "SVC-AGENT", "system": "backend", "name": "agent-engine", "owner_team": "AI", "last_test_run": "passed", "touches": ["regulated_advice"] },
-  { "service_id": "SVC-OPENFIN", "system": "backend", "name": "openfinance-connector", "owner_team": "Integrations", "last_test_run": "passed", "touches": ["security", "db"] },
-  { "service_id": "SVC-LEDGER", "system": "backend", "name": "ledger", "owner_team": "Data", "last_test_run": "failed", "touches": ["db"] },
-  { "service_id": "SVC-NOTIFY", "system": "backend", "name": "notify", "owner_team": "Platform", "last_test_run": "passed", "touches": [] },
-  { "service_id": "SVC-PAYMENTS", "system": "backend", "name": "payments", "owner_team": "Compliance", "last_test_run": "passed", "touches": ["payments", "db"] }
+  { "service_id": "SVC-WEB", "system": "frontend", "name": "orbit-web", "owner_team": "Frontend", "last_test_run": "passed", "touches": [], "dependencies": ["SVC-API"] },
+  { "service_id": "SVC-API", "system": "backend", "name": "orbit-api", "owner_team": "Platform", "last_test_run": "passed", "touches": ["security"], "dependencies": ["SVC-LEDGER", "SVC-AGENT", "SVC-OPENFIN"] },
+  { "service_id": "SVC-AGENT", "system": "backend", "name": "agent-engine", "owner_team": "AI", "last_test_run": "passed", "touches": ["regulated_advice"], "dependencies": ["SVC-LEDGER"] },
+  { "service_id": "SVC-OPENFIN", "system": "backend", "name": "openfinance-connector", "owner_team": "Integrations", "last_test_run": "passed", "touches": ["security", "db"], "dependencies": ["SVC-LEDGER"] },
+  { "service_id": "SVC-LEDGER", "system": "backend", "name": "ledger", "owner_team": "Data", "last_test_run": "failed", "touches": ["db"], "dependencies": [] },
+  { "service_id": "SVC-NOTIFY", "system": "backend", "name": "notify", "owner_team": "Platform", "last_test_run": "passed", "touches": [], "dependencies": ["SVC-API"] },
+  { "service_id": "SVC-PAYMENTS", "system": "backend", "name": "payments", "owner_team": "Compliance", "last_test_run": "passed", "touches": ["payments", "db"], "dependencies": ["SVC-OPENFIN", "SVC-LEDGER"] }
 ]

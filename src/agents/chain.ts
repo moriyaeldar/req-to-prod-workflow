@@ -9,9 +9,9 @@ const ROLES: Record<Exclude<AgentName, "analysis">, string> = {
   design:
     "You are the design agent. Propose a short technical design for the approved requirement: which service changes, which endpoints, screens or jobs, and why, following the architecture documents and ADRs.",
   build:
-    "You are the build agent. Turn the approved design into a pull-request draft: the files or modules to change, the main code changes in a few bullet points, and the tests to add.",
+    "You are the build agent. Turn the approved design into a pull-request draft: the files or modules to change, the main code changes in a few bullet points, and the tests to add, following the code rules (ENG-01).",
   review:
-    "You are the review agent. Check the pull-request draft against the specifications and engineering policies. Return escalate if it makes a risky change (schema, security or personal data, money movement, regulated advice) that was not approved.",
+    "You are the review agent. Check the pull-request draft against the specifications, the code rules (ENG-01) and the engineering policies. Return escalate if it makes a risky change (schema, security or personal data, money movement, regulated advice) that was not approved.",
   release:
     "You are the release agent. Prepare a simulated production release following the deploy policy: staging, smoke tests, feature flag, release day. Summarize the release record. Nothing is deployed for real.",
 };
