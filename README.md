@@ -20,7 +20,7 @@ banks through Open Finance), whose requirements, specs, architecture and policie
 
 ```mermaid
 flowchart LR
-    OP([Operator CLI<br/>npm run cli]) -- start / approve / edit / reject<br/>answer / override --> WF
+    OP([Operator CLI or web UI<br/>npm run cli / npm run web]) -- start / approve / edit / reject<br/>answer / override --> WF
     subgraph Temporal
         WF[Workflow<br/>requirementToProduction] --> A1[analysis] --> A2[design] --> A3[build] --> A4[review] --> A5[release]
     end
@@ -52,8 +52,8 @@ Every agent step is the same pipeline:
   `recommend` with any risk flag becomes `escalate` (`RISK-01`).
 - Service `not_found` becomes `needs_info` asking to confirm the ID; `timeout` or `error` turns a `recommend`
   into `escalate`. If the requester answers with another ID, the lookup runs again with it.
-- Nothing is written without an operator decision. Approvals arrive only as Temporal signals from the CLI;
-  requirement text and model output cannot approve anything.
+- Nothing is written without an operator decision. Approvals arrive only as Temporal signals from the CLI or
+  the local web UI; requirement text and model output cannot approve anything.
 - The only tracker write is the `saveTicket` activity, idempotent by a stable `draft_id` and written atomically,
   so a retry never creates a duplicate.
 
@@ -72,10 +72,11 @@ Every agent step is the same pipeline:
 | `src/temporal/workflows.ts` | The agent chain, signals (`decide`, `answer`) and the `state` query |
 | `src/temporal/activities.ts`, `src/temporal/worker.ts` | `runAgent`, `saveStepFile`, `saveTicket` and the worker |
 | `src/cli.ts` | Operator CLI: `start`, `approve`, `edit`, `reject`, `answer`, `override`, `status`, `tracker` |
+| `src/web/server.ts`, `src/web/index.html`, `src/web/temporal-backend.ts` | Operator web UI on `localhost:4300`: the same actions as the CLI, with buttons, plus a tracker view |
 | `src/tracker.ts` | Local tracker (`data/tracker/tickets.json`, or `TRACKER_DIR`) |
 | `src/step-files.ts`, `src/drafts.ts` | Each agent's draft as Markdown in `output/<runId>/` (read-only, for reading in an editor) |
 | `src/eval.ts` | Evaluation runner for `baseline` and `rag` |
-| `src/guardrail-checks.ts`, `src/approval-checks.ts`, `src/workflow-sim.ts`, `src/catalog-checks.ts` | Offline checks run by `npm test` |
+| `src/guardrail-checks.ts`, `src/approval-checks.ts`, `src/workflow-sim.ts`, `src/catalog-checks.ts`, `src/web-checks.ts` | Offline checks run by `npm test` |
 
 ## How to run
 
@@ -85,7 +86,7 @@ demo scenarios and troubleshooting are in [RUNBOOK.md](RUNBOOK.md).
 ```bash
 npm install
 cp .env.example .env   # put your key in GEMINI_API_KEY; .env is gitignored
-npm test               # offline: typecheck, guardrails, tracker, workflow simulation, catalog over MCP
+npm test               # offline: typecheck, guardrails, tracker, workflow simulation, catalog over MCP, web UI server
 ```
 
 The agent chain needs four terminals:
@@ -94,7 +95,7 @@ The agent chain needs four terminals:
 | --- | --- | --- |
 | 1 | `temporal server start-dev` | Temporal server, UI at http://localhost:8233 |
 | 2 | `npm run worker` | Runs the agents and the tracker writes |
-| 3 | `npm run cli -- ...` | The operator |
+| 3 | `npm run web` (or `npm run cli -- ...`) | The operator: web UI at http://localhost:4300, or the CLI |
 | 4 | `npm run catalog` | Service catalog at http://localhost:4100, read by the MCP lookup |
 
 ```bash
@@ -103,6 +104,21 @@ npm run cli -- approve <id>            # after each of the 5 agents
 npm run cli -- status <id>             # pending step, draft record, log
 npm run cli -- tracker                 # what was saved
 ```
+
+### Operator web UI
+
+`npm run web` serves a small page on http://localhost:4300 (`WEB_PORT`) that does what the CLI does, with buttons:
+start a run from requirement text, list the runs, show the pending step (status, summary, next action, evidence,
+risks, question, guardrail changes and the tracker record that approving would save), approve, edit (summary and
+next action), reject, answer and override, plus a tracker view. No framework: Node `http` and one plain HTML page.
+
+- It uses the same `decide` / `answer` signals and `state` query as `src/cli.ts`, and the same rules (answer only
+  a question, override only an escalation and with a reason). The page sends the step ID it showed, so a click
+  on a step that was already decided (for example from the CLI) is refused instead of applied to the next step.
+- It listens on 127.0.0.1 only and accepts a change only as a JSON request from its own page on `localhost`, so
+  another site open in the same browser cannot approve anything. Model text is shown with `textContent`.
+- The operator name in the log is `OPERATOR` (or the OS user), as in the CLI. New runs store the requirement in
+  the workflow memo so the list can show it.
 
 Evaluation (needs the catalog running): `npm run baseline`, `npm run rag`, or `npm run rag R4 R5` for chosen
 cases. Each run writes a CSV and a summary to `eval/runs/`.
@@ -161,5 +177,6 @@ correction, override, failure, and a tracker write that fails after writing and 
 | `CATALOG_URL`, `CATALOG_PORT` | `http://localhost:4100`, `4100` | MCP server, catalog |
 | `CATALOG_TIMEOUT_MS`, `MCP_TIMEOUT_MS` | `2000`, `3000` | lookup timeouts |
 | `CATALOG_SIMULATE_DELAY_MS`, `MCP_SIMULATE_DELAY_MS` | off | show a real timeout |
+| `WEB_PORT` | `4300` | web UI |
 | `TRACKER_DIR`, `OUTPUT_DIR` | `data/tracker`, `output` | tracker, draft files |
 | `SIMULATE_FAIL_AFTER_WRITE` | off | bonus check: retry after a write creates no duplicate |

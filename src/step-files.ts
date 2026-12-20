@@ -9,7 +9,7 @@ import { printDraft, type Draft } from "./drafts.js";
  *   output/<workflowId>/<NN>-<agent>.md   (NN = step number, e.g. 03-build.md)
  * The file is written when the step pauses for a human, and written again with the outcome.
  * Writing the same step twice replaces the file, so a Temporal retry is harmless (idempotent).
- * These files are for reading only: approvals come from the CLI, never from these files.
+ * These files are for reading only: approvals come from the CLI or the web UI, never from these files.
  */
 export const outputDir = () => process.env.OUTPUT_DIR ?? "output";
 export const runOutputDir = (workflowId: string) => resolve(outputDir(), safe(workflowId));

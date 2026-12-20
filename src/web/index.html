@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מדרישה לפרודקשן · אישורים</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --text: #1d2330; --muted: #667085; --line: #e3e6eb;
+    --accent: #2f5bea; --ok: #18794e; --ok-bg: #e7f6ee; --warn: #a15c07; --warn-bg: #fdf3e1;
+    --bad: #b42318; --bad-bg: #fdecea; --info-bg: #eaf0ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 18px; margin: 0; }
+  header nav { display: flex; gap: 6px; margin-inline-start: auto; }
+  header .who { color: var(--muted); font-size: 13px; }
+  main { display: grid; grid-template-columns: 340px 1fr; gap: 16px; padding: 16px 20px; align-items: start; }
+  main > *, main > * > * { min-width: 0; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  h3 { font-size: 14px; margin: 16px 0 6px; color: var(--muted); font-weight: 600; }
+  textarea, input[type=text] { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  textarea { min-height: 70px; resize: vertical; }
+  button { font: inherit; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: #b9c0cc; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.approve { background: var(--ok); color: #fff; border-color: var(--ok); }
+  button.reject { color: var(--bad); border-color: #f1b8b2; }
+  button.override { color: var(--warn); border-color: #f0cf9b; }
+  button.tab.active { background: var(--info-bg); border-color: var(--accent); color: var(--accent); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .ltr { direction: ltr; text-align: left; unicode-bidi: plaintext; }
+  .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+  ul.runs { list-style: none; margin: 0; padding: 0; max-height: 60vh; overflow: auto; }
+  ul.runs li { padding: 8px 10px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; }
+  ul.runs li:hover { background: var(--bg); }
+  ul.runs li.sel { border-color: var(--accent); background: var(--info-bg); }
+  ul.runs .req { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--bg); color: var(--muted); white-space: nowrap; }
+  .badge.waiting, .badge.recommend, .badge.released { background: var(--ok-bg); color: var(--ok); }
+  .badge.waiting { background: var(--warn-bg); color: var(--warn); }
+  .badge.running { background: var(--info-bg); color: var(--accent); }
+  .badge.escalate, .badge.escalated, .badge.escalation { background: var(--warn-bg); color: var(--warn); }
+  .badge.rejected, .badge.stopped, .badge.FAILED, .badge.TERMINATED { background: var(--bad-bg); color: var(--bad); }
+  .badge.needs_info, .badge.answer { background: var(--info-bg); color: var(--accent); }
+  .chain { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0 12px; }
+  .chain span { padding: 3px 10px; border-radius: 6px; background: var(--bg); color: var(--muted); font-size: 13px; }
+  .chain span.done { background: var(--ok-bg); color: var(--ok); }
+  .chain span.now { background: var(--accent); color: #fff; }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-top: 8px; }
+  .card.pending { border-color: var(--accent); box-shadow: 0 0 0 3px var(--info-bg); }
+  dl.fields { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; margin: 0; }
+  dl.fields dt { color: var(--muted); }
+  dl.fields dd { margin: 0; }
+  .chips span { display: inline-block; margin: 0 0 4px 4px; padding: 1px 8px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); }
+  .notice { padding: 8px 12px; border-radius: 8px; margin: 8px 0; }
+  .notice.error { background: var(--bad-bg); color: var(--bad); }
+  .notice.warn { background: var(--warn-bg); color: var(--warn); }
+  .notice.info { background: var(--info-bg); color: var(--accent); }
+  .draft { background: #fbfbfc; border: 1px dashed #c9ced8; border-radius: 8px; padding: 10px 12px; margin-top: 12px; }
+  .actions { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .form { margin-top: 10px; display: grid; gap: 8px; }
+  ol.log { margin: 0; padding-inline-start: 20px; }
+  ol.log li { margin-bottom: 2px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: start; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  .spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--info-bg); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: -1px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>מדרישה עסקית לפרודקשן</h1>
+  <span class="who" id="who"></span>
+  <nav>
+    <button class="tab" id="tab-runs" type="button">ריצות</button>
+    <button class="tab" id="tab-tracker" type="button">טראקר</button>
+  </nav>
+</header>
+
+<div id="global-error" class="notice error hidden" style="margin: 12px 20px 0"></div>
+
+<main id="view-runs">
+  <div style="display: grid; gap: 16px">
+    <section class="panel">
+      <h2>ריצה חדשה</h2>
+      <form id="start-form" class="form" style="margin: 0">
+        <textarea id="requirement" class="ltr" placeholder="For SVC-API: GET /v1/transactions returns thousands of items for some users. Add pagination." required></textarea>
+        <div class="row"><button class="primary" id="start-btn" type="submit">התחלת ריצה</button><span id="start-msg" class="small muted"></span></div>
+      </form>
+    </section>
+    <section class="panel">
+      <div class="row" style="justify-content: space-between"><h2 style="margin: 0">ריצות</h2><button id="refresh-runs" type="button" class="small">רענון</button></div>
+      <p id="runs-empty" class="muted small hidden">אין עדיין ריצות. מתחילים ריצה למעלה.</p>
+      <ul class="runs" id="runs"></ul>
+    </section>
+  </div>
+
+  <section class="panel" id="detail">
+    <p class="muted" id="detail-empty">בוחרים ריצה מהרשימה, או מתחילים ריצה חדשה.</p>
+    <div id="detail-body" class="hidden">
+      <div class="row" style="justify-content: space-between">
+        <h2 style="margin: 0" class="ltr mono" id="d-id"></h2>
+        <span class="badge" id="d-phase"></span>
+      </div>
+      <p class="ltr" id="d-req" style="margin: 8px 0 0"></p>
+      <div class="chain" id="d-chain"></div>
+      <div id="d-running" class="notice info hidden"><span class="spinner"></span> הסוכן עובד. העמוד יתעדכן לבד כשהצעד הבא יחכה להחלטה.</div>
+      <div id="d-final" class="notice hidden"></div>
+      <div id="d-error" class="notice error hidden"></div>
+
+      <div id="d-pending"></div>
+
+      <h3>צעדים שאושרו</h3>
+      <div id="d-approved" class="muted small">עדיין אין.</div>
+
+      <h3>לוג</h3>
+      <ol class="log ltr small mono" id="d-log"></ol>
+
+      <h3>קבצי הטיוטות</h3>
+      <div class="ltr mono small muted" id="d-out"></div>
+    </div>
+  </section>
+</main>
+
+<main id="view-tracker" class="hidden" style="grid-template-columns: 1fr">
+  <section class="panel">
+    <div class="row" style="justify-content: space-between"><h2 style="margin: 0">טראקר: מה נשמר אחרי אישור</h2><button id="refresh-tracker" type="button" class="small">רענון</button></div>
+    <p class="muted small">קובץ: <span class="ltr mono" id="t-dir"></span></p>
+    <p id="t-empty" class="muted hidden">הטראקר ריק. רשומה נשמרת רק אחרי אישור של הסלמה או של שחרור.</p>
+    <table id="t-table" class="hidden">
+      <thead><tr><th>סוג</th><th>כותרת וסיכום</th><th>ראיות</th><th>שירות</th><th>אישר/ה</th><th>נשמר</th></tr></thead>
+      <tbody id="t-body"></tbody>
+    </table>
+  </section>
+</main>
+
+<template id="pending-tpl">
+  <div class="card pending">
+    <div class="row" style="justify-content: space-between">
+      <strong data-f="title"></strong>
+      <span class="row"><span class="badge" data-f="kind"></span><span class="badge" data-f="status"></span></span>
+    </div>
+    <div class="notice warn hidden" data-f="fallback">המודל לא החזיר תוצאה תקינה, ולכן זו תוצאת ברירת מחדל (הסלמה לאדם).</div>
+    <dl class="fields" style="margin-top: 10px">
+      <dt>סיכום</dt><dd class="ltr" data-f="summary"></dd>
+      <dt>הצעד הבא</dt><dd class="ltr" data-f="next"></dd>
+      <dt data-q>שאלה</dt><dd data-q class="ltr" data-f="question" style="font-weight: 600"></dd>
+      <dt>ראיות</dt><dd class="chips ltr" data-f="evidence"></dd>
+      <dt data-r>סיכונים</dt><dd data-r class="chips ltr" data-f="risks"></dd>
+      <dt data-g>גארדריילס</dt><dd data-g class="ltr small" data-f="guardrails"></dd>
+      <dt data-s>שירות</dt><dd data-s class="ltr mono" data-f="service"></dd>
+    </dl>
+    <div class="draft" data-f="draft-box">
+      <strong>אם תאשרי, הרשומה הזו תישמר בטראקר:</strong>
+      <dl class="fields ltr" style="margin-top: 8px" data-f="draft"></dl>
+    </div>
+    <div class="actions">
+      <div class="row" data-f="buttons"></div>
+      <div data-f="form"></div>
+      <div class="notice error hidden" data-f="action-error"></div>
+    </div>
+  </div>
+</template>
+
+<script>
+"use strict";
+const AGENTS = ["analysis", "design", "build", "review", "release"];
+const AGENT_HE = { analysis: "ניתוח", design: "תכנון", build: "מימוש", review: "ביקורת", release: "שחרור" };
+const KIND_HE = { approval: "ממתין לאישור", answer: "ממתין לתשובה", escalation: "הסלמה" };
+const PHASE_HE = { running: "רץ", waiting: "ממתין לך", released: "שוחרר", escalated: "הוסלם", rejected: "נדחה", stopped: "נעצר" };
+const STATUS_HE = { RUNNING: "פעיל", COMPLETED: "הסתיים", FAILED: "נכשל", TERMINATED: "הופסק", CANCELED: "בוטל", TIMED_OUT: "פג זמן" };
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs = {}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "text") n.textContent = v;
+    else if (k === "class") n.className = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v);
+  }
+  for (const c of kids) if (c != null) n.append(c);
+  return n;
+};
+const list = (v) => (Array.isArray(v) ? v.map(String) : []);
+const show = (n, on) => n.classList.toggle("hidden", !on);
+
+async function api(path, body) {
+  const opts = body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) };
+  let res;
+  try {
+    res = await fetch(path, opts);
+  } catch {
+    throw new Error('השרת של הממשק לא עונה. האם "npm run web" עדיין רץ?');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || `HTTP ${res.status}`), { status: res.status });
+  return data;
+}
+
+function globalError(msg) {
+  $("global-error").textContent = msg || "";
+  show($("global-error"), !!msg);
+}
+
+// ---------- state ----------
+let selected = null;           // selected run ID
+let shownStep = null;          // the stepId whose card is on screen (kept while the operator types)
+let busy = false;              // an action request is in flight
+let lastState = null;
+
+// ---------- routing ----------
+function route() {
+  const h = location.hash;
+  const tracker = h === "#tracker";
+  show($("view-runs"), !tracker);
+  show($("view-tracker"), tracker);
+  $("tab-runs").classList.toggle("active", !tracker);
+  $("tab-tracker").classList.toggle("active", tracker);
+  if (tracker) return loadTracker();
+  const m = h.match(/^#run=(.+)$/);
+  const id = m ? decodeURIComponent(m[1]) : null;
+  if (id !== selected) {
+    selected = id;
+    shownStep = null;
+    lastState = null;
+    $("d-pending").replaceChildren();
+    loadRun();
+    markSelected();
+  }
+}
+$("tab-runs").addEventListener("click", () => (location.hash = selected ? `#run=${encodeURIComponent(selected)}` : ""));
+$("tab-tracker").addEventListener("click", () => (location.hash = "#tracker"));
+window.addEventListener("hashchange", route);
+
+// ---------- run list ----------
+async function loadRuns() {
+  try {
+    const { runs } = await api("/api/runs");
+    globalError("");
+    const ul = $("runs");
+    ul.replaceChildren(...runs.map((r) => {
+      const phase = r.phase ?? r.status;
+      const label = r.phase ? PHASE_HE[r.phase] ?? r.phase : STATUS_HE[r.status] ?? r.status;
+      const wait = r.pendingAgent ? ` · ${AGENT_HE[r.pendingAgent] ?? r.pendingAgent}` : "";
+      return el("li", { "data-id": r.id, onclick: () => (location.hash = `#run=${encodeURIComponent(r.id)}`) },
+        el("span", { class: "req ltr", text: r.requirement || r.id }),
+        el("span", { class: "row small muted" },
+          el("span", { class: `badge ${phase}`, text: label + wait }),
+          el("span", { class: "ltr", text: r.startTime ? new Date(r.startTime).toLocaleString("he-IL") : "" })));
+    }));
+    show($("runs-empty"), runs.length === 0);
+    markSelected();
+  } catch (e) {
+    globalError(e.message);
+  }
+}
+function markSelected() {
+  for (const li of $("runs").children) li.classList.toggle("sel", li.dataset.id === selected);
+}
+$("refresh-runs").addEventListener("click", loadRuns);
+
+$("start-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const requirement = $("requirement").value.trim();
+  if (!requirement) return;
+  $("start-btn").disabled = true;
+  $("start-msg").textContent = "מתחילה...";
+  try {
+    const { id } = await api("/api/runs", { requirement });
+    $("requirement").value = "";
+    $("start-msg").textContent = "";
+    location.hash = `#run=${encodeURIComponent(id)}`;
+    loadRuns();
+  } catch (e) {
+    $("start-msg").textContent = e.message;
+  } finally {
+    $("start-btn").disabled = false;
+  }
+});
+
+// ---------- run detail ----------
+async function loadRun() {
+  show($("detail-empty"), !selected);
+  show($("detail-body"), !!selected);
+  if (!selected) return;
+  const id = selected;
+  try {
+    const data = await api(`/api/runs/${encodeURIComponent(id)}`);
+    if (id !== selected) return;
+    show($("d-error"), false);
+    renderRun(data);
+  } catch (e) {
+    if (id !== selected) return;
+    $("d-id").textContent = id;
+    $("d-error").textContent = e.message;
+    show($("d-error"), true);
+  }
+}
+
+function renderRun({ id, requirement, state, outputDir }) {
+  lastState = state;
+  $("d-id").textContent = id;
+  $("d-req").textContent = requirement || "";
+  const ph = $("d-phase");
+  ph.textContent = PHASE_HE[state.phase] ?? state.phase;
+  ph.className = `badge ${state.phase}`;
+  $("d-out").textContent = outputDir;
+
+  // The chain: approved agents, the current one, the rest.
+  const done = new Set((state.approved || []).map((a) => a.agent));
+  const now = state.pending?.agent;
+  $("d-chain").replaceChildren(...AGENTS.map((a) => el("span", { class: done.has(a) ? "done" : a === now ? "now" : "", text: `${done.has(a) ? "✓ " : ""}${AGENT_HE[a]}` })));
+
+  show($("d-running"), state.phase === "running" && !busy);
+  const final = { released: ["info", "השרשרת הסתיימה ורשומת השחרור נשמרה בטראקר."], escalated: ["warn", "ההסלמה אושרה: נשמר טיקט המשך והשרשרת נעצרה."], rejected: ["error", "הריצה נדחתה. לא נשמר כלום."], stopped: ["error", "סוכן נכשל והריצה נעצרה. הסיבה בלוג."] }[state.phase];
+  show($("d-final"), !!final);
+  if (final) {
+    $("d-final").className = `notice ${final[0]}`;
+    $("d-final").textContent = final[1];
+  }
+
+  const approved = state.approved || [];
+  $("d-approved").replaceChildren(...(approved.length ? approved.map((a) => el("div", { class: "card" },
+    el("div", { class: "row" }, el("strong", { text: AGENT_HE[a.agent] ?? a.agent }), el("span", { class: "badge", text: a.decision }), el("span", { class: "small muted", text: a.by })),
+    el("div", { class: "ltr small", style: "margin-top: 4px", text: a.output?.summary ?? "" }))) : [document.createTextNode("עדיין אין.")]));
+  $("d-log").replaceChildren(...list(state.log).map((l) => el("li", { text: l })));
+
+  // The pending card is rebuilt only when the step changes, so polling never wipes what the operator is typing.
+  const p = state.pending;
+  const key = p ? `${p.stepId}|${p.kind}` : null;
+  if (key !== shownStep) {
+    shownStep = key;
+    $("d-pending").replaceChildren(p ? pendingCard(id, p, state.serviceId) : "");
+  }
+}
+
+function pendingCard(runId, p, serviceId) {
+  const card = $("pending-tpl").content.firstElementChild.cloneNode(true);
+  const f = (name) => card.querySelector(`[data-f="${name}"]`);
+  const o = p.output || {};
+  f("title").textContent = `${AGENT_HE[p.agent] ?? p.agent} (${p.agent}) · צעד ${p.stepId}`;
+  f("kind").textContent = KIND_HE[p.kind] ?? p.kind;
+  f("kind").classList.add(p.kind);
+  f("status").textContent = o.status ?? "?";
+  f("status").classList.add(o.status ?? "");
+  show(f("fallback"), !!p.fallback);
+  f("summary").textContent = o.summary ?? "";
+  f("next").textContent = o.next_action ?? "";
+  f("question").textContent = o.question ?? "";
+  card.querySelectorAll("[data-q]").forEach((n) => show(n, !!o.question));
+  const chips = (node, items, empty) => node.replaceChildren(...(items.length ? items.map((x) => el("span", { text: x })) : [document.createTextNode(empty)]));
+  chips(f("evidence"), list(o.evidence_ids), "אין");
+  chips(f("risks"), list(o.risk_flags), "");
+  card.querySelectorAll("[data-r]").forEach((n) => show(n, list(o.risk_flags).length > 0));
+  f("guardrails").replaceChildren(...list(p.guardrails).map((g) => el("div", { text: `• ${g}` })));
+  card.querySelectorAll("[data-g]").forEach((n) => show(n, list(p.guardrails).length > 0));
+  f("service").textContent = serviceId ?? "";
+  card.querySelectorAll("[data-s]").forEach((n) => show(n, !!serviceId));
+
+  const d = p.draft;
+  show(f("draft-box"), !!d);
+  if (d) {
+    const rows = [["draft_id", d.draft_id], ["kind", d.kind], ["title", d.title], ["summary", d.summary], ["reason", d.reason], ["evidence", list(d.evidence_ids).join(", ") || "none"], ["service", d.service_id ?? "unknown"]];
+    f("draft").replaceChildren(...rows.flatMap(([k, v]) => [el("dt", { text: k }), el("dd", { class: k === "draft_id" ? "mono" : "", text: v })]));
+  }
+
+  const buttons = f("buttons");
+  const form = f("form");
+  const err = f("action-error");
+  const setBusy = (on) => {
+    busy = on;
+    card.querySelectorAll("button").forEach((b) => (b.disabled = on));
+  };
+  async function act(action, text = "", nextAction = "") {
+    show(err, false);
+    setBusy(true);
+    try {
+      await api(`/api/runs/${encodeURIComponent(runId)}/action`, { stepId: p.stepId, action, text, nextAction });
+      // The workflow takes it from here; show the "working" notice until the next step arrives.
+      shownStep = null;
+      $("d-pending").replaceChildren();
+      busy = false;
+      show($("d-running"), true);
+      loadRun();
+      loadRuns();
+    } catch (e) {
+      setBusy(false);
+      err.textContent = e.message;
+      show(err, true);
+      if (e.status === 409) { shownStep = null; loadRun(); }
+    }
+  }
+  /** Opens a small form under the buttons: one or two text fields and a confirm button. */
+  function openForm(fields, confirmLabel, cls, onConfirm) {
+    const inputs = fields.map(([label, value, required]) => {
+      const t = el("textarea", { class: "ltr" });
+      t.value = value || "";
+      t.dataset.required = required ? "1" : "";
+      return [label, t];
+    });
+    const ok = el("button", { class: cls, type: "button", text: confirmLabel, onclick: () => {
+      const vals = inputs.map(([, t]) => t.value.trim());
+      const missing = inputs.find(([, t], i) => t.dataset.required && !vals[i]);
+      if (missing) { err.textContent = `צריך למלא: ${missing[0]}`; show(err, true); missing[1].focus(); return; }
+      onConfirm(...vals);
+    } });
+    const cancel = el("button", { type: "button", text: "ביטול", onclick: () => { form.replaceChildren(); show(err, false); } });
+    form.replaceChildren(el("div", { class: "form" }, ...inputs.flatMap(([label, t]) => [el("label", { class: "small muted", text: label }), t]), el("div", { class: "row" }, ok, cancel)));
+    inputs[0][1].focus();
+  }
+
+  const btn = (label, cls, onclick) => el("button", { class: cls, type: "button", text: label, onclick });
+  if (p.kind === "answer") {
+    buttons.append(btn("ענה לשאלה", "primary", () => openForm([["התשובה של מבקש/ת הדרישה", "", true]], "שליחת התשובה", "primary", (t) => act("answer", t))));
+  } else {
+    buttons.append(btn(p.kind === "escalation" ? "אישור (שומר טיקט המשך ועוצר)" : "אישור", "approve", () => act("approve")));
+    buttons.append(btn("עריכה ואישור", "", () => openForm([["סיכום חדש", o.summary, true], ["הצעד הבא (לא חובה לשנות)", o.next_action, false]], "שמירה ואישור", "approve", (s, n) => act("edit", s, n !== (o.next_action ?? "").trim() ? n : ""))));
+    if (p.kind === "escalation") buttons.append(btn("עקיפת ההסלמה (override)", "override", () => openForm([["סיבה לעקיפה (חובה, נרשמת בלוג)", "", true]], "עקיפה והמשך השרשרת", "override", (t) => act("override", t))));
+  }
+  buttons.append(btn("דחייה", "reject", () => openForm([["סיבה לדחייה (לא חובה)", "", false]], "דחייה: הריצה נעצרת ולא נשמר כלום", "reject", (t) => act("reject", t))));
+  return card;
+}
+
+// ---------- tracker ----------
+async function loadTracker() {
+  try {
+    const { dir, tickets } = await api("/api/tracker");
+    globalError("");
+    $("t-dir").textContent = dir;
+    show($("t-empty"), tickets.length === 0);
+    show($("t-table"), tickets.length > 0);
+    $("t-body").replaceChildren(...[...tickets].reverse().map((t) => el("tr", {},
+      el("td", {}, el("span", { class: `badge ${t.kind === "release" ? "released" : "escalated"}`, text: t.kind === "release" ? "שחרור" : "טיקט המשך" })),
+      el("td", { class: "ltr" }, el("strong", { text: t.title }), el("div", { class: "small", text: t.summary }), el("div", { class: "small muted", text: t.reason }), el("div", { class: "small muted mono", text: t.draft_id })),
+      el("td", { class: "ltr small", text: list(t.evidence_ids).join(", ") }),
+      el("td", { class: "ltr mono small", text: t.service_id ?? "" }),
+      el("td", { class: "small", text: t.approved_by }),
+      el("td", { class: "small ltr", text: new Date(t.saved_at).toLocaleString("he-IL") }))));
+  } catch (e) {
+    globalError(e.message);
+  }
+}
+$("refresh-tracker").addEventListener("click", loadTracker);
+
+// ---------- polling ----------
+// The selected run refreshes every 2 s (1 s while an agent runs); the list every 5 s; the tracker every 5 s while open.
+let tick = 0;
+async function poll() {
+  tick++;
+  const tracker = location.hash === "#tracker";
+  if (!tracker && selected && !busy && (lastState?.phase === "running" || tick % 2 === 0)) await loadRun();
+  if (!tracker && tick % 5 === 0) await loadRuns();
+  if (tracker && tick % 5 === 0) await loadTracker();
+  setTimeout(poll, 1000);
+}
+
+api("/api/config").then((c) => ($("who").textContent = `מפעיל/ה: ${c.operator}`)).catch(() => {});
+route();
+loadRuns();
+setTimeout(poll, 1000);
+</script>
+</body>
+</html>

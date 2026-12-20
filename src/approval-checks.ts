@@ -4,7 +4,7 @@
  * saveTicket activity. The workflow's own reject and pending paths are covered by npm run workflow-sim.
  * By default the R3 escalation comes from a fixture, so this runs without a model key;
  * --live asks the model for R3 first.
- * The decisions here stand in for the operator; in the app they come only from the operator's CLI command.
+ * The decisions here stand in for the operator; in the app they come only from the operator (CLI or web UI).
  */
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
