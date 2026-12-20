@@ -4,12 +4,13 @@
  * stubs the two activities, and drives the approve / answer / override / reject / failure paths.
  * This checks the workflow's decisions, not Temporal itself (replay, restarts and retries need a real server).
  */
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { extractServiceId } from "./mcp/client.js";
 import { show } from "./cli.js";
+import { stepFileName, renderStep, saveStepFile, runOutputDir } from "./step-files.js";
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), "wf-sim-"));
@@ -29,6 +30,11 @@ acts.saveTicket = async (t: any) => {
   const created = !saved.some((x) => x.draft_id === t.draft_id);
   if (created) saved.push(t);
   return { created, total: saved.length, trackerDir: "memory" };
+};
+const files = new Map<string, string>(); // file name -> last outcome written
+acts.saveStepFile = async (r: any) => {
+  files.set(stepFileName(r.stepId, r.agent), r.outcome);
+  return { file: "memory" };
 };
 acts.runAgent = async (agent: string, req: string) => {
   await wait(5);
@@ -71,7 +77,7 @@ async function drive(p: Promise<any>, action: (s: any) => [string, any], n = 12)
   return final;
 }
 const approveAll = (s: any): [string, any] => ["decide", { stepId: s.pending.stepId, decision: "approve", by: "op" }];
-const reset = (m: Record<string, string>) => { mode = m; saved.length = 0; };
+const reset = (m: Record<string, string>) => { mode = m; saved.length = 0; files.clear(); };
 
 reset({});
 let p = requirementToProduction("For SVC-API: add pagination");
@@ -82,6 +88,8 @@ s = query("state");
 check("phase is running right after a decision", s.phase === "running" && s.pending === null);
 let r = await drive(p, approveAll);
 check(`five approvals -> released, one release record (${r.phase}, ${saved.length})`, r.phase === "released" && saved.length === 1 && saved[0].kind === "release");
+check(`one draft file per agent, each with its decision (${[...files.keys()].join(", ")})`,
+  ["01-analysis.md", "02-design.md", "03-build.md", "04-review.md", "05-release.md"].every((f) => files.get(f)?.startsWith("approved by op")));
 
 reset({});
 p = requirementToProduction("For SVC-WATCH: show the budget");
@@ -113,6 +121,7 @@ check("override on a normal step and a stale signal are ignored", s.phase === "w
 signal("decide", { stepId: s.pending.stepId, decision: "reject", by: "op" });
 r = await p;
 check("reject saves nothing", r.phase === "rejected" && saved.length === 0);
+check("the rejected step's draft file records the rejection", files.get("01-analysis.md")?.startsWith("rejected by op") === true);
 
 reset({});
 p = requirementToProduction("For SVC-WATCH: show the budget");
@@ -150,5 +159,13 @@ try {
   console.error(e);
 }
 check("CLI display handles a state from an older worker", oldShapeOk);
+
+// The real file writer: writing the same step twice replaces the file (a retry creates no duplicate).
+process.env.OUTPUT_DIR = mkdtempSync(join(tmpdir(), "wf-out-"));
+const rec = { workflowId: "req-sim", requirement: "For SVC-API: add pagination", stepId: "build-3", agent: "build", kind: "approval" as const, output: out("recommend") as any, guardrails: [], fallback: false, outcome: "waiting for a decision" };
+await saveStepFile(rec);
+const { file } = await saveStepFile({ ...rec, outcome: "approved by op" });
+const written = readFileSync(file, "utf8");
+check(`draft file written to ${file} and rewritten on retry`, file.endsWith("03-build.md") && written === renderStep({ ...rec, outcome: "approved by op" }) && readdirSync(runOutputDir("req-sim")).sort().join(",") === "03-build.md,requirement.md");
 
 process.exit(ok ? 0 : 1);

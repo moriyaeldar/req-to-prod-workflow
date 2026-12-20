@@ -7,6 +7,7 @@ import { lookupService, extractServiceId } from "../mcp/client.js";
 import type { AgentOutput } from "../schema.js";
 
 export { saveTicket } from "./save-ticket.js";
+export { saveStepFile } from "../step-files.js";
 
 export type StepResult = { output: AgentOutput; serviceId: string | null; lookupOutcome: string | null; guardrails: string[]; valid: boolean };
 

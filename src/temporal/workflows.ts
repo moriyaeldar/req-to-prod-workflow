@@ -1,9 +1,12 @@
 import { proxyActivities, defineSignal, defineQuery, setHandler, condition, workflowInfo, isCancellation } from "@temporalio/workflow";
 import type * as activities from "./activities.js";
 import type { AgentOutput } from "../schema.js";
+import type { StepRecord } from "../step-files.js";
 import { followUpDraft, releaseDraft, decide, type Draft } from "../drafts.js";
 
 const { runAgent } = proxyActivities<typeof activities>({ startToCloseTimeout: "3 minutes", retry: { maximumAttempts: 3 } });
+// Saving the draft files is for visibility only: a failure is logged and never stops the chain.
+const { saveStepFile } = proxyActivities<typeof activities>({ startToCloseTimeout: "10 seconds", retry: { maximumAttempts: 3 } });
 // initialInterval of a few seconds so the retry of a failed save is visible in the Temporal UI.
 const { saveTicket } = proxyActivities<typeof activities>({ startToCloseTimeout: "30 seconds", retry: { maximumAttempts: 5, initialInterval: "5 seconds" } });
 
@@ -58,6 +61,18 @@ export async function requirementToProduction(requirement: string): Promise<Stat
     }
   });
 
+  /** Writes the step's draft to output/<workflowId>/ (an activity, so the workflow stays deterministic). */
+  const saveFile = async (p: Pending, outcome: string, output: AgentOutput = p.output) => {
+    const rec: StepRecord = { workflowId: runKey, requirement, stepId: p.stepId, agent: p.agent, kind: p.kind, output, draft: p.draft, guardrails: p.guardrails, fallback: p.fallback, outcome };
+    try {
+      await saveStepFile(rec);
+    } catch (e) {
+      if (isCancellation(e)) throw e;
+      state.log.push(`${p.agent}: could not save the draft file (${e instanceof Error ? e.message : String(e)})`);
+    }
+  };
+  const outcomeOf = (d: Decision) => `${{ approve: "approved", edit: "edited and approved", reject: "rejected", override: "escalation overridden" }[d.decision]} by ${d.by}${d.note ? ` (${d.note})` : ""}`;
+
   const rejected = (agent: string, d: Decision) => {
     state.phase = "rejected";
     state.log.push(`${agent}: rejected by ${d.by}${d.note ? ` (${d.note})` : ""}; nothing saved`);
@@ -90,13 +105,19 @@ export async function requirementToProduction(requirement: string): Promise<Stat
         } else {
           // Pause until the requester answers (or the operator rejects), then rerun the same agent with the answer.
           state.phase = "waiting";
-          state.pending = { stepId, agent, kind: "answer", output, guardrails: result.guardrails, fallback: !result.valid };
+          const asked: Pending = { stepId, agent, kind: "answer", output, guardrails: result.guardrails, fallback: !result.valid };
+          state.pending = asked;
           answer = null;
           decision = null;
+          await saveFile(asked, "waiting for the requester's answer");
           await condition(() => answer !== null || decision !== null);
           state.pending = null;
           state.phase = "running";
-          if (decision) return rejected(agent, decision);
+          if (decision) {
+            await saveFile(asked, outcomeOf(decision));
+            return rejected(agent, decision);
+          }
+          await saveFile(asked, `answered: ${answer!.text}`);
           context = `${context}\nRequester's answer to "${output.question}": ${answer!.text}`;
           state.log.push(`${agent}: requester answered`);
           continue;
@@ -111,15 +132,18 @@ export async function requirementToProduction(requirement: string): Promise<Stat
           ? releaseDraft(runKey, requirement, output, [...new Set([...state.approved.flatMap((a) => a.output.evidence_ids), ...output.evidence_ids])], state.serviceId)
           : undefined;
       state.phase = "waiting";
-      state.pending = { stepId, agent, kind: escalation ? "escalation" : "approval", output, draft, guardrails: result.guardrails, fallback: !result.valid };
+      const shown: Pending = { stepId, agent, kind: escalation ? "escalation" : "approval", output, draft, guardrails: result.guardrails, fallback: !result.valid };
+      state.pending = shown;
       decision = null;
+      await saveFile(shown, "waiting for a decision");
       await condition(() => decision !== null);
       const d: Decision = decision!;
       state.pending = null;
       state.phase = "running";
 
-      if (d.decision === "reject") return rejected(agent, d);
       const edited: AgentOutput = d.decision === "edit" ? { ...output, summary: d.editedSummary ?? output.summary, next_action: d.editedNextAction ?? output.next_action } : output;
+      await saveFile(shown, outcomeOf(d), edited);
+      if (d.decision === "reject") return rejected(agent, d);
 
       if (escalation && d.decision !== "override") {
         // Approving an escalation saves a follow-up ticket and stops the chain for an engineer.

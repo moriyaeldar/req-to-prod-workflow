@@ -121,7 +121,11 @@ supported claims, retrieval recall, median latency) to `eval/runs/`.
   fallback result is an `escalate` marked "model fallback" in the log, so a human takes over.
 - After the release agent is approved, a release record is saved: this is the simulated production
   step. Nothing is deployed.
-- The only write is the `saveTicket` activity, keyed by a stable draft ID, with retries.
+- Every agent's draft is also written to `output/<workflowId>/<NN>-<agent>.md` by the `saveStepFile`
+  activity (`src/step-files.ts`), once when the step waits and again with the decision. It replaces the
+  same file on a retry, never stops the chain if it fails, and approves nothing: it is only for reading
+  the drafts (for example the build agent's PR draft) in an editor. `OUTPUT_DIR` changes the folder.
+- The only write to the tracker is the `saveTicket` activity, keyed by a stable draft ID, with retries.
   `SIMULATE_FAIL_AFTER_WRITE=1` makes the first attempt fail right after writing, to show that the
   retry creates no duplicate.
 

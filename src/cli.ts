@@ -8,6 +8,7 @@
  *   override <id> "<reason>"        continue past an escalation, on the operator's responsibility
  *   answer <id> "<text>"            answer a needs_info question
  *   tracker                         list saved tickets
+ * Every agent's draft is also saved as a file in output/<id>/ (the CLI prints the folder).
  */
 import "dotenv/config";
 import { Connection, Client } from "@temporalio/client";
@@ -17,6 +18,7 @@ import { decideSignal, answerSignal, stateQuery, requirementToProduction, type S
 import { TASK_QUEUE } from "./temporal/shared.js";
 import { listTickets, trackerDir } from "./tracker.js";
 import { printDraft } from "./drafts.js";
+import { runOutputDir } from "./step-files.js";
 
 const USAGE = `Commands:
   start "<requirement>" | status <id> | approve <id> | edit <id> "<summary>" | reject <id> ["<reason>"]
@@ -81,11 +83,17 @@ async function main() {
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
   /** Waits until the workflow pauses on a new step or finishes, then prints its state. */
+  /** Shows the state and where the worker saves this run's draft files. */
+  const showRun = (wid: string, s: State) => {
+    show(s);
+    console.log(`\nDraft files: ${runOutputDir(wid)}`);
+  };
+
   async function settle(wid: string, previousStep: string | null) {
     for (let i = 0; i < 180; i++) {
       const s = await handle(wid).query(stateQuery);
-      if (s.phase !== "running" && (s.pending?.stepId ?? null) !== previousStep) return show(s);
-      if (s.phase !== "running" && s.phase !== "waiting") return show(s);
+      if (s.phase !== "running" && (s.pending?.stepId ?? null) !== previousStep) return showRun(wid, s);
+      if (s.phase !== "running" && s.phase !== "waiting") return showRun(wid, s);
       await sleep(1000);
     }
     console.log("Still running; check again with status.");
@@ -106,9 +114,11 @@ async function main() {
       await settle(wid, null);
       break;
     }
-    case "status":
-      show(await handle(need(id, "workflow ID")).query(stateQuery));
+    case "status": {
+      const wid = need(id, "workflow ID");
+      showRun(wid, await handle(wid).query(stateQuery));
       break;
+    }
     case "approve":
     case "reject":
     case "override":
