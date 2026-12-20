@@ -19,7 +19,12 @@ async function connect(): Promise<Client> {
       // fileURLToPath, not URL.pathname: pathname breaks on paths with spaces and on Windows.
       args: ["--import", "tsx", fileURLToPath(new URL("./server.ts", import.meta.url))],
       // The read-only server needs no secrets: pass only what it uses, never GEMINI_API_KEY.
-      env: { PATH: process.env.PATH ?? "", MCP_SIMULATE_DELAY_MS: process.env.MCP_SIMULATE_DELAY_MS ?? "0" },
+      env: {
+        PATH: process.env.PATH ?? "",
+        MCP_SIMULATE_DELAY_MS: process.env.MCP_SIMULATE_DELAY_MS ?? "0",
+        CATALOG_URL: process.env.CATALOG_URL ?? "",
+        CATALOG_TIMEOUT_MS: process.env.CATALOG_TIMEOUT_MS ?? "",
+      },
       stderr: "inherit",
     }),
   );
@@ -40,9 +45,11 @@ export async function lookupService(service_id: string): Promise<Lookup> {
       const text = (res.content as { type: string; text?: string }[] | undefined)?.map((c) => c.text ?? "").join(" ");
       return { service_id, outcome: "error", error: text || "The lookup tool returned an error." };
     }
-    const data = res.structuredContent as { outcome: string; service?: Record<string, unknown> };
+    const data = res.structuredContent as { outcome: string; service?: Record<string, unknown>; error?: string };
     if (data.outcome === "found") return { service_id, outcome: "found", service: data.service! };
-    return { service_id, outcome: "not_found" };
+    if (data.outcome === "not_found") return { service_id, outcome: "not_found" };
+    // The server could not get an answer from the catalog (slow or not running).
+    return { service_id, outcome: data.outcome === "timeout" ? "timeout" : "error", error: data.error ?? "Catalog lookup failed." };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     if (/not connected|closed/i.test(msg)) client = null;

@@ -79,8 +79,15 @@ supported claims, retrieval recall, median latency) to `eval/runs/`.
 
 ## Service lookup (MCP)
 
-- `src/mcp/server.ts` is a read-only MCP server (stdio) over `mock/services.json` with one tool,
-  `lookup_service`. `MCP_SIMULATE_DELAY_MS` slows every call down to test timeouts.
+- `src/catalog/server.ts` is a small read-only HTTP service catalog on localhost (`npm run catalog`, port
+  `CATALOG_PORT`, default 4100) that serves `mock/services.json`: `GET /services` and `GET /services/:id`
+  (404 when unknown). `CATALOG_SIMULATE_DELAY_MS` makes it slow, to show a real timeout.
+- `src/mcp/server.ts` is a read-only MCP server (stdio) with one tool, `lookup_service`. It fetches the
+  service from the catalog over HTTP (`CATALOG_URL`, default `http://localhost:4100`) with its own
+  timeout (`CATALOG_TIMEOUT_MS`, default 2000). A slow catalog gives `timeout`, a catalog that is not
+  running gives `error`. `MCP_SIMULATE_DELAY_MS` still slows the MCP server itself.
+- `npm run catalog-checks` (part of `npm test`) starts its own catalog and checks found, not_found,
+  timeout and catalog down end to end.
 - `src/mcp/client.ts` calls it with a timeout (`MCP_TIMEOUT_MS`, default 3000) and never throws: the
   outcome is `found`, `not_found`, `timeout` or `error`.
 - The workflow is fixed: if the requirement names a service ID, the analysis agent looks it up. The

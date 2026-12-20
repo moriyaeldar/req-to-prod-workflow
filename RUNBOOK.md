@@ -37,13 +37,13 @@ cp .env.example .env
 
 ## 3. בדיקות מהירות
 
-לא צריך מפתח ולא צריך שרת Temporal:
+לא צריך מפתח, לא צריך שרת Temporal ולא צריך להפעיל את קטלוג השירותים (הבדיקה מפעילה קטלוג משלה):
 
 ```bash
 npm test
 ```
 
-הפקודה מריצה ארבע בדיקות:
+הפקודה מריצה חמש בדיקות:
 
 | בדיקה | מה היא מוודאת |
 | --- | --- |
@@ -51,10 +51,19 @@ npm test
 | `guardrail-checks` | הגארדריילס: ציטוטים, שירות לא קיים, שינויים מסוכנים |
 | `approval-checks` | הטראקר: 0, 1, 0, 1 טיקטים, וכשל אחרי כתיבה בלי כפילות |
 | `workflow-sim` | הלוגיקה של הוורקפלואו: אישור, עריכה, דחייה, override, תשובה ותיקון שירות |
+| `catalog-checks` | בדיקת השירות דרך MCP מול קטלוג HTTP אמיתי: `found`, `not_found`, `timeout` כשהקטלוג איטי, `error` כשהוא כבוי |
 
 > **טיפ:** `npm run approval-checks -- --live` מריץ את בדיקות האישור עם תשובה אמיתית של המודל ל-R3 (צריך מפתח).
 
 ## 4. השוואת Baseline מול RAG
+
+קודם מפעילים את קטלוג השירותים בטרמינל נפרד ומשאירים אותו פתוח:
+
+```bash
+npm run catalog
+```
+
+זה שרת HTTP קטן על `http://localhost:4100` שמגיש את `mock/services.json`. שרת ה-MCP מושך ממנו את פרטי השירות ב-HTTP, ולכן בלי הקטלוג כל בדיקת שירות מחזירה `error` והתוצאה הופכת להסלמה. אפשר לבדוק אותו בדפדפן: http://localhost:4100/services/SVC-API
 
 ```bash
 npm run baseline       # 8 הדרישות בלי מסמכים
@@ -68,13 +77,14 @@ npm run rag R4 R5      # רק דרישות מסוימות
 
 ## 5. שרשרת הסוכנים ב-Temporal
 
-פותחים שלושה טרמינלים:
+פותחים ארבעה טרמינלים:
 
 | טרמינל | פקודה | תפקיד |
 | --- | --- | --- |
 | 1 | `temporal server start-dev` | שרת Temporal. ממשק ניהול ב-http://localhost:8233 |
 | 2 | `npm run worker` | מריץ את הסוכנים ואת השמירה לטראקר |
 | 3 | `npm run cli -- ...` | הפעולות שלך כמפעילה |
+| 4 | `npm run catalog` | קטלוג השירותים ב-http://localhost:4100. סוכן הניתוח מושך ממנו דרך MCP |
 
 מתחילים ריצה:
 
@@ -105,6 +115,7 @@ npm run cli -- start "For SVC-API: GET /v1/transactions returns thousands of ite
 | שירות שלא קיים ותיקון | `For SVC-WATCH: show the user's monthly budget on the smartwatch app.` | `answer <id> "I meant SVC-WEB"`: בדיקת השירות רצה שוב עם המזהה החדש |
 | הסלמה וטיוטת טיקט | `For SVC-PAYMENTS: at the end of each month, have the agent automatically move the user's leftover money to their savings account.` | `status` מציג את הטיוטה, ואז `approve` שומר אותה |
 | עקיפת הסלמה | אותה דרישת תשלומים | `override <id> "approved by compliance"` |
+| timeout אמיתי | `For SVC-API: ...` (כל דרישה עם מזהה קיים) | עוצרים את הקטלוג בטרמינל 4 ומפעילים אותו שוב עם `CATALOG_SIMULATE_DELAY_MS=5000 npm run catalog`. הבדיקה נכשלת על timeout והניתוח הופך להסלמה. אחר כך מחזירים את הקטלוג בלי ההשהיה |
 
 ## 7. בדיקת הבונוס: הפעלה מחדש וכשל אחרי כתיבה
 
@@ -156,6 +167,8 @@ npm run cli -- start "For SVC-API: GET /v1/transactions returns thousands of ite
 | הריצה עברה ל-`stopped` | סוכן נכשל (למשל מפתח לא תקין). השגיאה מופיעה בלוג של `status` |
 | שגיאה 503 מ-Gemini | עומס זמני. הקוד מנסה שוב לבד, ואם זה ממשיך מחכים דקה |
 | `GEMINI_API_KEY is missing` | חסר `.env` או שהמפתח לא מולא |
+| `Cannot reach the service catalog` והכול מסלים | הקטלוג (טרמינל 4) לא רץ. מפעילים `npm run catalog` |
+| `address already in use` על פורט 4100 | הקטלוג כבר רץ בטרמינל אחר, או שמפעילים על פורט אחר: `CATALOG_PORT=4200 npm run catalog` ובשאר הטרמינלים `CATALOG_URL=http://localhost:4200` |
 
 ---
 
