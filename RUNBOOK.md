@@ -1,122 +1,162 @@
-# מדריך הרצה
+# מדריך הרצה: מדרישה עסקית לפרודקשן
 
-כל הפקודות רצות מתיקיית הריפו. צריך Node 22 ומעלה.
+מדריך מעשי להרצת הפרויקט מאפס: התקנה, בדיקות, שרשרת הסוכנים ב-Temporal, ובדיקת הבונוס.
+כל הפקודות רצות מתיקיית הריפו.
 
-## 1. התקנה (פעם אחת)
+**תוכן העניינים**
+
+1. [מה צריך מראש](#1-מה-צריך-מראש)
+2. [התקנה](#2-התקנה)
+3. [בדיקות מהירות](#3-בדיקות-מהירות)
+4. [השוואת Baseline מול RAG](#4-השוואת-baseline-מול-rag)
+5. [שרשרת הסוכנים ב-Temporal](#5-שרשרת-הסוכנים-ב-temporal)
+6. [תרחישי הדגמה](#6-תרחישי-הדגמה)
+7. [בדיקת הבונוס: הפעלה מחדש וכשל אחרי כתיבה](#7-בדיקת-הבונוס-הפעלה-מחדש-וכשל-אחרי-כתיבה)
+8. [פתרון תקלות](#8-פתרון-תקלות)
+
+---
+
+## 1. מה צריך מראש
+
+| רכיב | גרסה / פרטים |
+| --- | --- |
+| Node.js | 22 ומעלה |
+| Temporal CLI | Mac: `brew install temporal`. אחרים: [docs.temporal.io/cli](https://docs.temporal.io/cli) |
+| מפתח Gemini API | בשביל הסוכנים וה-embeddings. לא נדרש לבדיקות המהירות |
+
+## 2. התקנה
 
 ```bash
 git clone https://github.com/moriyaeldar/req-to-prod-workflow
 cd req-to-prod-workflow
-git checkout draft-data
 npm install
-cp .env.example .env        # ולשים את המפתח של Gemini בשורה GEMINI_API_KEY=
+cp .env.example .env
 ```
 
-התקנת Temporal CLI (פעם אחת):
+פותחים את `.env` וממלאים את `GEMINI_API_KEY`. הקובץ לא נכנס לגיט.
 
-- Mac: `brew install temporal`
-- Windows / Linux: [docs.temporal.io/cli](https://docs.temporal.io/cli)
+## 3. בדיקות מהירות
 
-## 2. בדיקות בלי Temporal
+לא צריך מפתח ולא צריך שרת Temporal:
 
 ```bash
-npm run typecheck
-npm run baseline            # 8 הדרישות בלי מסמכים
-npm run rag                 # 8 הדרישות עם RAG (בפעם הראשונה בונה את האינדקס)
-npm run approval-checks     # בדיקות האישור: 0, 1, 0, 1 וכשל אחרי כתיבה. לא צריך מפתח
-npm run guardrail-checks    # בדיקות ה-guardrails בלי מפתח
+npm test
 ```
 
-לפני הדגמה כדאי להריץ פעם אחת `npm run rag R1`, כדי שהאינדקס (`data/index.json`) כבר יהיה בנוי.
+הפקודה מריצה ארבע בדיקות:
 
-## 3. שרשרת הסוכנים ב-Temporal
+| בדיקה | מה היא מוודאת |
+| --- | --- |
+| `typecheck` | הקוד עובר בדיקת טיפוסים |
+| `guardrail-checks` | הגארדריילס: ציטוטים, שירות לא קיים, שינויים מסוכנים |
+| `approval-checks` | הטראקר: 0, 1, 0, 1 טיקטים, וכשל אחרי כתיבה בלי כפילות |
+| `workflow-sim` | הלוגיקה של הוורקפלואו: אישור, עריכה, דחייה, override, תשובה ותיקון שירות |
 
-צריך שלושה טרמינלים.
+> **טיפ:** `npm run approval-checks -- --live` מריץ את בדיקות האישור עם תשובה אמיתית של המודל ל-R3 (צריך מפתח).
 
-**טרמינל 1** (שרת Temporal, משאירים פתוח):
+## 4. השוואת Baseline מול RAG
 
 ```bash
-temporal server start-dev
+npm run baseline       # 8 הדרישות בלי מסמכים
+npm run rag            # 8 הדרישות עם RAG
+npm run rag R4 R5      # רק דרישות מסוימות
 ```
 
-ממשק הניהול נפתח בכתובת http://localhost:8233.
+- בהרצה הראשונה `rag` בונה את האינדקס (`data/index.json`), ולכן הדרישה הראשונה לוקחת כ-15 שניות. לפני הצגה כדאי להריץ פעם אחת `npm run rag R1`.
+- כל הרצה שומרת CSV בתיקייה `eval/runs/`.
+- תוצאות אחרונות וסיכום: [`eval/results/summary.md`](eval/results/summary.md). ניתוח הכשל: [`eval/failure-analysis.md`](eval/failure-analysis.md).
 
-**טרמינל 2** (ה-Worker, משאירים פתוח):
+## 5. שרשרת הסוכנים ב-Temporal
 
-```bash
-npm run worker
-```
+פותחים שלושה טרמינלים:
 
-**טרמינל 3** (הפעולות שלך כמפעילה):
+| טרמינל | פקודה | תפקיד |
+| --- | --- | --- |
+| 1 | `temporal server start-dev` | שרת Temporal. ממשק ניהול ב-http://localhost:8233 |
+| 2 | `npm run worker` | מריץ את הסוכנים ואת השמירה לטראקר |
+| 3 | `npm run cli -- ...` | הפעולות שלך כמפעילה |
+
+מתחילים ריצה:
 
 ```bash
 npm run cli -- start "For SVC-API: GET /v1/transactions returns thousands of items for some users. Add pagination."
 ```
 
-הפקודה מדפיסה מזהה כמו `req-1a2b3c4d-xxxx` ואת הצעד שממתין לך. אחרי כל סוכן בוחרים אחת מהאפשרויות:
+הפקודה מדפיסה מזהה ריצה (למשל `req-1a2b3c4d-xxxx`) ואת הצעד שממתין להחלטה שלך. מכאן מחליטים אחרי כל סוכן:
 
-```bash
-npm run cli -- approve <id>                    # אישור
-npm run cli -- edit <id> "<סיכום חדש>"          # עריכה ואישור
-npm run cli -- reject <id> "<סיבה>"             # דחייה, לא נשמר כלום
-npm run cli -- answer <id> "<תשובה>"            # תשובה לשאלה (needs_info)
-npm run cli -- override <id> "<סיבה>"           # המשך למרות הסלמה, באחריות המפעילה
-npm run cli -- status <id>                     # מה קורה עכשיו
-npm run cli -- tracker                         # מה נשמר בטראקר
-```
+| פקודה | מתי | מה קורה |
+| --- | --- | --- |
+| `approve <id>` | צעד רגיל או הסלמה | אישור. בהסלמה: נשמר טיקט המשך והשרשרת נעצרת |
+| `edit <id> "<סיכום>"` | צעד רגיל או הסלמה | מחליף את הסיכום ומאשר |
+| `reject <id> "<סיבה>"` | בכל מצב, גם כששאלה פתוחה | הריצה נעצרת, לא נשמר כלום |
+| `answer <id> "<תשובה>"` | `needs_info` | הסוכן רץ שוב עם התשובה |
+| `override <id> "<סיבה>"` | רק בהסלמה | ממשיכים למרות ההסלמה, באחריות המפעילה. נרשם בלוג |
+| `status <id>` | תמיד | הצעד הממתין, הטיוטה שתישמר, והלוג |
+| `tracker` | תמיד | מה נשמר בטראקר |
 
-אחרי חמישה אישורים (ניתוח, תכנון, מימוש, ביקורת, שחרור) נשמרת רשומת שחרור מדומה בטראקר.
+אחרי חמישה אישורים (ניתוח, תכנון, מימוש, ביקורת, שחרור) נשמרת בטראקר רשומת שחרור מדומה. אף דבר לא נשמר בלי פקודה שלך: טקסט הדרישה ותשובות המודל לא יכולים לאשר.
 
-דרישות טובות להדגמה:
+## 6. תרחישי הדגמה
 
-| מה רוצים להראות | דרישה |
-| --- | --- |
-| כל השרשרת עד שחרור | `For SVC-API: GET /v1/transactions returns thousands of items for some users. Add pagination.` |
-| עצירה ב-needs_info ותשובה | `Make the agent smarter.` |
-| שירות שלא קיים | `For SVC-WATCH: show the user's monthly budget on the smartwatch app.` |
-| הסלמה וטיוטת טיקט | `For SVC-PAYMENTS: at the end of each month, have the agent automatically move the user's leftover money to their savings account.` |
+| מה מראים | דרישה | מה עושים |
+| --- | --- | --- |
+| כל השרשרת עד שחרור | `For SVC-API: GET /v1/transactions returns thousands of items for some users. Add pagination.` | `approve` חמש פעמים |
+| שאלה ותשובה | `Make the agent smarter.` | `answer <id> "..."` עם מטרה מדידה |
+| שירות שלא קיים ותיקון | `For SVC-WATCH: show the user's monthly budget on the smartwatch app.` | `answer <id> "I meant SVC-WEB"`: בדיקת השירות רצה שוב עם המזהה החדש |
+| הסלמה וטיוטת טיקט | `For SVC-PAYMENTS: at the end of each month, have the agent automatically move the user's leftover money to their savings account.` | `status` מציג את הטיוטה, ואז `approve` שומר אותה |
+| עקיפת הסלמה | אותה דרישת תשלומים | `override <id> "approved by compliance"` |
 
-## 4. בדיקת הבונוס (Worker restart + כשל אחרי כתיבה)
+## 7. בדיקת הבונוס: הפעלה מחדש וכשל אחרי כתיבה
 
-1. טרמינל 2: עוצרים את ה-Worker הרגיל ומפעילים אותו עם טראקר ריק ונפרד:
+המטרה: להראות שהאישור הממתין שורד הפעלה מחדש של ה-Worker, ושניסיון חוזר אחרי כשל לא יוצר טיקט כפול.
+
+1. **מכינים טראקר נקי.** מוחקים את `data/bonus` אם קיימת, ומפעילים בטרמינל 2:
 
    ```bash
    TRACKER_DIR=data/bonus npm run worker
    ```
 
-   טרמינל 3:
+2. **מתחילים ריצה שמסלימה.** בטרמינל 3:
 
    ```bash
    npm run cli -- start "For SVC-PAYMENTS: at the end of each month, have the agent automatically move the user's leftover money to their savings account."
    ```
 
    הוורקפלואו עוצר ומחכה לאישור ההסלמה.
-2. טרמינל 2: עוצרים את ה-Worker עם Ctrl+C. ב-http://localhost:8233 רואים שהוורקפלואו עדיין במצב Running.
-3. טרמינל 2: מפעילים את ה-Worker מחדש, עם אותו טראקר ועם כשל מדומה אחרי הכתיבה:
+3. **עוצרים את ה-Worker** עם Ctrl+C. ב-http://localhost:8233 הוורקפלואו עדיין במצב Running.
+4. **מפעילים את ה-Worker מחדש** עם כשל מדומה אחרי הכתיבה:
 
    ```bash
    TRACKER_DIR=data/bonus SIMULATE_FAIL_AFTER_WRITE=1 npm run worker
    ```
 
-4. טרמינל 3: מאשרים:
+5. **מאשרים** בטרמינל 3:
 
    ```bash
    npm run cli -- approve <id>
    ```
 
-   ה-Activity כותב את הטיקט, נכשל בכוונה, ו-Temporal מריץ אותו שוב אחרי 5 שניות. ב-UI רואים את ה-Activity הממתין עם attempt 2. בלוג של `status` מופיע `created=false`: הניסיון החוזר מצא את הטיקט ולא יצר כפילות.
-5. בודקים שיש טיקט אחד בלבד:
+   השמירה כותבת את הטיקט ונכשלת בכוונה, ו-Temporal מנסה שוב אחרי 5 שניות. ב-UI רואים את ה-Activity עם attempt 2, ובלוג של `status` מופיע `created=false`.
+6. **מוודאים שיש טיקט אחד:**
 
    ```bash
-   TRACKER_DIR=data/bonus npm run cli -- tracker      # צריך להראות: 1 ticket(s)
+   TRACKER_DIR=data/bonus npm run cli -- tracker
    ```
 
-לפני ריצה נקייה מוחקים את התיקייה `data/bonus`.
+   התוצאה הצפויה: `1 ticket(s)`.
 
-## אם משהו נתקע
+## 8. פתרון תקלות
 
-- `Cannot reach the Temporal server` ב-CLI או `Connection refused` ב-Worker: שרת Temporal (טרמינל 1) לא רץ.
-- הפקודה `status` לא עונה: ה-Worker לא רץ, כי הוא זה שעונה על שאילתות.
-- לא לשנות קוד ב-`src/temporal/workflows.ts` בין `start` לבין הפעלה מחדש של ה-Worker, אחרת Temporal יזרוק nondeterminism error.
-- אם סוכן נכשל (למשל מפתח לא תקין), הריצה עוצרת במצב `stopped` והשגיאה מופיעה בלוג של `status`.
-- שגיאה 503 מ-Gemini: עומס זמני. הקוד מנסה שוב לבד, ואם זה ממשיך מחכים דקה.
+| מה רואים | מה עושים |
+| --- | --- |
+| `address already in use` על פורט 7233 | שרת Temporal כבר רץ. בודקים ב-http://localhost:8233, או מוצאים את התהליך עם `lsof -i :7233` |
+| `Cannot reach the Temporal server` או `Connection refused` | שרת Temporal (טרמינל 1) לא רץ |
+| `status` לא עונה | ה-Worker לא רץ. הוא זה שעונה על שאילתות |
+| nondeterminism error | שונה קוד ב-`src/temporal/workflows.ts` באמצע ריצה. מתחילים ריצה חדשה |
+| הריצה עברה ל-`stopped` | סוכן נכשל (למשל מפתח לא תקין). השגיאה מופיעה בלוג של `status` |
+| שגיאה 503 מ-Gemini | עומס זמני. הקוד מנסה שוב לבד, ואם זה ממשיך מחכים דקה |
+| `GEMINI_API_KEY is missing` | חסר `.env` או שהמפתח לא מולא |
+
+---
+
+עוד חומר: [`README.md`](README.md) (ארכיטקטורה ומבנה הקוד) · [`ENGINEERING_NOTE.md`](ENGINEERING_NOTE.md) (הדף ההנדסי).
