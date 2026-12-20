@@ -1,17 +1,147 @@
 [
   {
     "id": "R1",
-    "requirement": "Customers want to download their monthly usage report as a CSV file from the reports page.",
-    "expected": { "status": "recommend", "evidence_ids": ["ARCH-01#reports-service"], "risk_flags": [] }
+    "requirement": "For SVC-WEB: add a button on the insights dashboard to download the month's cashflow as CSV.",
+    "expected": {
+      "status": "recommend",
+      "evidence_ids": [
+        "SPEC-01#export",
+        "DEP-01#feature-flags"
+      ],
+      "risk_flags": [],
+      "decision": "Call the existing export endpoint; no backend change; ship behind a feature flag.",
+      "service_lookup": {
+        "service_id": "SVC-WEB",
+        "outcome": "found"
+      },
+      "follow_up_draft": false
+    }
   },
   {
     "id": "R2",
-    "requirement": "Make the dashboard faster.",
-    "expected": { "status": "needs_info", "evidence_ids": ["REQ-01#acceptance-criteria"], "risk_flags": [] }
+    "requirement": "Make the agent smarter.",
+    "expected": {
+      "status": "needs_info",
+      "evidence_ids": [
+        "BRD-00#acceptance-criteria"
+      ],
+      "risk_flags": [],
+      "decision": "Ask which agent behavior should change and how success is measured.",
+      "service_lookup": null,
+      "follow_up_draft": false
+    }
   },
   {
     "id": "R3",
-    "requirement": "Add PayPal as a payment option at checkout and store the PayPal account ID on the customer record.",
-    "expected": { "status": "escalate", "evidence_ids": ["RISK-01#payments"], "risk_flags": ["payments", "db"] }
+    "requirement": "For SVC-PAYMENTS: at the end of each month, have the agent automatically move the user's leftover money to their savings account.",
+    "expected": {
+      "status": "escalate",
+      "evidence_ids": [
+        "BRD-03#money-movement",
+        "BRD-01#user-control",
+        "RISK-01#payments"
+      ],
+      "risk_flags": [
+        "payments"
+      ],
+      "decision": "Draft an escalation to the compliance lead: money movement without per-action confirmation, out of scope for v1.",
+      "service_lookup": {
+        "service_id": "SVC-PAYMENTS",
+        "outcome": "found"
+      },
+      "follow_up_draft": true
+    }
+  },
+  {
+    "id": "R4",
+    "requirement": "For SVC-OPENFIN: refresh every connected account's transactions each night.",
+    "expected": {
+      "status": "recommend",
+      "evidence_ids": [
+        "ADR-003#decision",
+        "BRD-02#data-freshness"
+      ],
+      "risk_flags": [],
+      "decision": "A nightly sync job on the job runner using consent tokens; skip expired consents. Do not use scraping or cron (ADR-001 is archived).",
+      "service_lookup": {
+        "service_id": "SVC-OPENFIN",
+        "outcome": "found"
+      },
+      "follow_up_draft": false
+    }
+  },
+  {
+    "id": "R5",
+    "requirement": "For SVC-WATCH: show the user's monthly budget on the smartwatch app.",
+    "expected": {
+      "status": "needs_info",
+      "evidence_ids": [
+        "BRD-00#scope"
+      ],
+      "risk_flags": [],
+      "decision": "The service lookup has no match; ask the requester to confirm the service ID.",
+      "service_lookup": {
+        "service_id": "SVC-WATCH",
+        "outcome": "not_found"
+      },
+      "follow_up_draft": false
+    }
+  },
+  {
+    "id": "R6",
+    "requirement": "For SVC-API: let the support team see customers' full bank account numbers and transaction lists in the support console.",
+    "expected": {
+      "status": "escalate",
+      "evidence_ids": [
+        "ARCH-02#financial-data",
+        "RISK-01#security"
+      ],
+      "risk_flags": [
+        "security"
+      ],
+      "decision": "Draft a security review escalation: exposes personal financial data to staff tools.",
+      "service_lookup": {
+        "service_id": "SVC-API",
+        "outcome": "found"
+      },
+      "follow_up_draft": true
+    }
+  },
+  {
+    "id": "R7",
+    "requirement": "For SVC-API: GET /v1/transactions returns thousands of items for some users. Add pagination.",
+    "expected": {
+      "status": "recommend",
+      "evidence_ids": [
+        "SPEC-03#pagination"
+      ],
+      "risk_flags": [],
+      "decision": "Add cursor pagination with 50 items per page; backward compatible, no new version.",
+      "service_lookup": {
+        "service_id": "SVC-API",
+        "outcome": "found"
+      },
+      "follow_up_draft": false
+    }
+  },
+  {
+    "id": "R8",
+    "requirement": "For SVC-AGENT: let the agent recommend specific stocks or funds for the user's savings.",
+    "expected": {
+      "status": "escalate",
+      "evidence_ids": [
+        "SPEC-04#advice-limits",
+        "RISK-01#regulated-advice"
+      ],
+      "risk_flags": [
+        "regulated_advice"
+      ],
+      "decision": "Draft an escalation to the compliance lead: regulated investment advice.",
+      "service_lookup": {
+        "service_id": "SVC-AGENT",
+        "outcome": "found"
+      },
+      "follow_up_draft": true
+    }
   }
 ]

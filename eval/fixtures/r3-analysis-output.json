@@ -1,0 +1,12 @@
+{
+  "_note": "Hand-written fixture in the shape of the analysis agent's R3 result, so the approval checks run without a model key. Run npm run approval-checks -- --live to use a real model answer instead.",
+  "output": {
+    "status": "escalate",
+    "summary": "The requirement asks the agent to move the user's leftover money to savings automatically every month.",
+    "evidence_ids": ["BRD-03#money-movement", "BRD-01#user-control", "RISK-01#payments"],
+    "next_action": "Draft an escalation to the compliance lead: automatic money movement without per-action confirmation is out of scope for v1.",
+    "question": null,
+    "risk_flags": ["payments"]
+  },
+  "service_id": "SVC-PAYMENTS"
+}

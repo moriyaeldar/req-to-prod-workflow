@@ -18,7 +18,7 @@ export const AgentOutput = z
       .nullable()
       .describe("For needs_info: the one specific question for the requester. Otherwise null."),
     risk_flags: z
-      .array(z.enum(["db", "security", "payments"]))
+      .array(z.enum(["db", "security", "payments", "regulated_advice"]))
       .describe("Risky areas this requirement touches."),
   })
   .superRefine((o, ctx) => {

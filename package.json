@@ -2,23 +2,38 @@
   "name": "req-to-prod",
   "version": "1.0.0",
   "description": "Business requirement to production: agent chain with human approval",
-  "main": "index.js",
   "scripts": {
-    "baseline": "tsx src/baseline.ts",
-    "typecheck": "tsc --noEmit"
+    "baseline": "tsx src/eval.ts baseline",
+    "rag": "tsx src/eval.ts rag",
+    "typecheck": "tsc --noEmit",
+    "approval-checks": "tsx src/approval-checks.ts",
+    "worker": "tsx src/temporal/worker.ts",
+    "cli": "tsx src/cli.ts",
+    "guardrail-checks": "tsx src/guardrail-checks.ts",
+    "test": "npm run typecheck && npm run guardrail-checks && npm run approval-checks && npm run workflow-sim",
+    "workflow-sim": "tsx src/workflow-sim.ts"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
     "@google/genai": "^3.10.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@temporalio/activity": "^1.28.0",
+    "@temporalio/client": "^1.28.0",
+    "@temporalio/worker": "^1.28.0",
+    "@temporalio/workflow": "^1.28.0",
     "dotenv": "^18.0.10",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@temporalio/testing": "^1.28.0",
     "@types/node": "^26.6.12",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2"
   },
-  "type": "module"
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  }
 }
