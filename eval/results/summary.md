@@ -27,4 +27,6 @@ in both runs. Only retrieval differs. Source: `baseline.csv` and `rag.csv` in th
   `DEP-01#feature-flags` (R1) were not in the top 5. The statuses were still right thanks to the model and the
   guardrails, not thanks to that evidence. A known limitation; a larger k or always including the policy
   documents would be the next step.
+- **Before ENG-01:** these saved runs predate `ENG-01` (code rules, the 16th document) and the `dependencies`
+  field in `mock/services.json`, so a rerun is needed to reflect them.
 - Failure diagnosed and rerun: R4, see `../failure-analysis.md`.

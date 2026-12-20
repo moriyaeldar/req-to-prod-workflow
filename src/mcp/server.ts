@@ -8,7 +8,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 
-type Service = { service_id: string; system: string; name: string; owner_team: string; last_test_run: string; touches: string[] };
+type Service = { service_id: string; system: string; name: string; owner_team: string; last_test_run: string; touches: string[]; dependencies: string[] };
 const services: Service[] = JSON.parse(readFileSync(new URL("../../mock/services.json", import.meta.url), "utf8"));
 const delay = Number(process.env.MCP_SIMULATE_DELAY_MS ?? 0);
 
