@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { extractServiceId } from "./mcp/client.js";
+import { show } from "./cli.js";
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), "wf-sim-"));
@@ -44,13 +45,30 @@ const check = (label: string, pass: boolean) => {
   console.log(`${pass ? "PASS" : "FAIL"}  ${label}`);
   ok &&= pass;
 };
+let shownSteps = 0;
+const agentsShown = new Set<string>();
+const kindsShown = new Set<string>();
+/** Renders a state through the operator CLI's display, as the operator would see it. Throws if the display crashes. */
+function render(s: any) {
+  const log = console.log;
+  console.log = () => {};
+  try {
+    show(s);
+  } finally {
+    console.log = log;
+  }
+  if (s.pending) { shownSteps++; agentsShown.add(s.pending.agent); kindsShown.add(s.pending.kind); }
+}
 async function drive(p: Promise<any>, action: (s: any) => [string, any], n = 12) {
   for (let i = 0; i < n; i++) {
     await wait();
     const s = query("state");
+    render(s);
     if (s.pending) signal(...action(s));
   }
-  return p;
+  const final = await p;
+  render(final);
+  return final;
 }
 const approveAll = (s: any): [string, any] => ["decide", { stepId: s.pending.stepId, decision: "approve", by: "op" }];
 const reset = (m: Record<string, string>) => { mode = m; saved.length = 0; };
@@ -118,5 +136,19 @@ reset({ release: "escalate" });
 p = requirementToProduction("For SVC-API: add pagination");
 r = await drive(p, (s) => ["decide", { stepId: s.pending.stepId, decision: s.pending.kind === "escalation" ? "override" : "approve", by: "op" }]);
 check("overridden release escalation still saves a release record", r.phase === "released" && saved[0]?.kind === "release");
+
+check(`CLI display rendered ${shownSteps} pending steps without error (agents: ${[...agentsShown].join(", ")}; kinds: ${[...kindsShown].join(", ")})`,
+  ["analysis", "design", "build", "review", "release"].every((a) => agentsShown.has(a)) && ["approval", "answer", "escalation"].every((k) => kindsShown.has(k)));
+
+// A workflow started by an older worker has a smaller pending state (no guardrails, fallback or draft).
+let oldShapeOk = true;
+try {
+  render({ phase: "waiting", log: ["analysis: recommend"], approved: [], pending: { stepId: "analysis-1", agent: "analysis", kind: "approval", output: { status: "recommend", summary: "s", evidence_ids: ["SPEC-03#pagination"], next_action: "n", question: null, risk_flags: [] }, draftId: "DRAFT-x" } });
+  render({ phase: "waiting", log: [], pending: { stepId: "x", agent: "design", kind: "approval", output: {} } });
+} catch (e) {
+  oldShapeOk = false;
+  console.error(e);
+}
+check("CLI display handles a state from an older worker", oldShapeOk);
 
 process.exit(ok ? 0 : 1);
